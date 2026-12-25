@@ -1,5 +1,6 @@
 #!/bin/zsh
 # Builds dist/SkY-REA.app and signs it with the first code signing identity of this Mac.
+# With --install the app moves to /Applications and starts.
 set -euo pipefail
 cd "${0:A:h}/.."
 
@@ -58,4 +59,18 @@ cp -R "$staging/Contents" "$app/"
 # The hardened runtime keeps other programs from injecting code and borrowing the permissions.
 codesign --force --options runtime --entitlements "$staging/entitlements.plist" --sign "$identity" "$app"
 codesign --verify --strict "$app"
-echo "Fertig: $PWD/$app"
+
+if [[ "${1:-}" == "--install" ]]; then
+    target=/Applications/SkY-REA.app
+    if [[ -e "$target" ]] && [[ "$(defaults read "$target/Contents/Info" CFBundleIdentifier)" != local.skyrea.app ]]; then
+        echo "$target gehört zu einer anderen App. Nichts geändert." >&2
+        exit 1
+    fi
+    pkill -x SkyREA || true
+    rm -rf "$target"
+    # Moved, not copied: with two copies macOS could start the older one.
+    mv "$app" "$target"
+    app=$target
+    open "$app"
+fi
+echo "Fertig: ${app:a}"

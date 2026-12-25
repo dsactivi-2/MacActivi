@@ -1,0 +1,9 @@
+{
+  "name": "sky-rea",
+  "plugins": [
+    {
+      "name": "sky-rea",
+      "source": { "source": "local", "path": "./plugins/sky-rea" }
+    }
+  ]
+}

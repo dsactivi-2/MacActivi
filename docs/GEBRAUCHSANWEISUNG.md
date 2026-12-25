@@ -1,0 +1,289 @@
+# Gebrauchsanweisung für SkY-REA
+
+SkY-REA bedient Apps auf deinem Mac. Du gibst einen Auftrag, ein KI-Modell sieht sich das Fenster an, klickt und tippt, prüft das Ergebnis und meldet sich, wenn es fertig ist.
+
+**Inhalt**
+
+1. [Installieren und starten](#1-installieren-und-starten)
+2. [Freigaben](#2-freigaben)
+3. [Modell einrichten](#3-modell-einrichten)
+4. [Das Fenster](#4-das-fenster)
+5. [Aufträge schreiben](#5-aufträge-schreiben)
+6. [Mit Sprache steuern](#6-mit-sprache-steuern)
+7. [Anhalten](#7-anhalten)
+8. [Modell wechseln](#8-modell-wechseln)
+9. [Was SkY-REA in Apps kann](#9-was-sky-rea-in-apps-kann)
+10. [Gesperrte Ziele](#10-gesperrte-ziele)
+11. [MCP: andere Programme steuern den Mac](#11-mcp-andere-programme-steuern-den-mac)
+12. [Alle Einstellungen](#12-alle-einstellungen)
+13. [Datenschutz](#13-datenschutz)
+14. [Grenzen](#14-grenzen)
+15. [Fehlerbehebung](#15-fehlerbehebung)
+16. [Aktualisieren und entfernen](#16-aktualisieren-und-entfernen)
+
+## 1. Installieren und starten
+
+```sh
+scripts/build.sh --install
+```
+
+Das baut die App, legt sie nach `/Applications` und startet sie. SkY-REA hat kein Symbol im Dock, sondern oben in der **Menüleiste** (ein Mauszeiger mit Strahlen).
+
+| Menüpunkt | Wirkung |
+|---|---|
+| Öffnen | Zeigt das Fenster |
+| Neue Unterhaltung | Verwirft den Verlauf und beginnt neu |
+| Anhalten | Stoppt alles, wie zweimal Escape |
+| Einstellungen … | Modell, Bedienung, MCP, Freigaben |
+| SkY-REA beenden | Schließt die App |
+
+**Automatisch starten:** SkY-REA startet nicht von selbst mit. Dafür in den Systemeinstellungen unter „Allgemein → Anmeldeobjekte“ hinzufügen.
+
+## 2. Freigaben
+
+Unter **Einstellungen → Freigaben** siehst du, was erlaubt ist. „Erlauben …“ führt zur passenden Stelle in macOS.
+
+| Freigabe | Wofür | Ohne sie |
+|---|---|---|
+| Bedienungshilfen | Apps lesen und bedienen | Aufträge starten nicht |
+| Bildschirmaufnahme | Screenshots | SkY-REA arbeitet nur mit der Liste der Bedienelemente |
+| Mikrofon | Sprachsteuerung | Nur Texteingabe |
+
+Nach der Bildschirmaufnahme musst du SkY-REA beenden und neu starten.
+
+## 3. Modell einrichten
+
+**Einstellungen → Modell**
+
+1. **Anbieter** wählen.
+2. **API-Key** einfügen und **Laden** klicken. Der Key landet im Schlüsselbund von macOS.
+3. Ein Modell in der Liste anklicken. Bei langen Listen hilft „Suchen“.
+
+| Anbieter | API-Key |
+|---|---|
+| Anthropic Claude | https://platform.claude.com/settings/keys |
+| OpenAI | https://platform.openai.com/api-keys |
+| Google Gemini | https://aistudio.google.com/apikey |
+| OpenRouter | https://openrouter.ai/settings/keys |
+| Lokal (Ollama, LM Studio) | keiner nötig |
+
+Ein Abo von ChatGPT oder Claude ersetzt den API-Key nicht. Die Nutzung über den Key rechnet der Anbieter einzeln ab.
+
+**Lokale Modelle:** Voreingestellt ist Ollama unter `http://localhost:11434/v1`. Für LM Studio oder einen anderen Server trägst du dessen Adresse unter „Server“ ein.
+
+**Welches Modell passt?**
+
+- Es muss Tool-Aufrufe beherrschen. Bei Ollama und OpenRouter zeigt die Liste nur solche Modelle.
+- Am besten kann es auch Bilder lesen. „nur Text“ in der Liste heißt: ohne Screenshots.
+- Kleine lokale Modelle schaffen einfache Aufträge, bei langen verlieren sie den Faden.
+
+**Modell kann Screenshots lesen:** Der Schalter stellt sich beim Anklicken eines Modells selbst ein. Meldet der Anbieter einen Fehler wegen Bildern, schalte ihn aus.
+
+## 4. Das Fenster
+
+**⌥ Leertaste** kurz drücken öffnet das Fenster, noch einmal schließt es. Escape schließt es auch. Du kannst es mit der Maus verschieben.
+
+| Element | Bedeutung |
+|---|---|
+| Modellname oben links | Zwischen eingerichteten Modellen wechseln |
+| Stift oben rechts | Neue Unterhaltung |
+| Farbig hinterlegter Text | Deine Aufträge |
+| Grauer Text | Einzelne Schritte, zum Beispiel „Klickt in Notizen“ |
+| Orangefarbener Text | Etwas ging nicht oder ist gesperrt |
+| Mikrofon | Sprechen |
+| Quadrat | Anhalten, nur während einer Aufgabe |
+
+Ein kurz aufleuchtender Kreis auf dem Bildschirm zeigt, wo SkY-REA gerade etwas tut.
+
+## 5. Aufträge schreiben
+
+Auftrag eintippen und Return drücken.
+
+**Gut:** App, Ziel und Ende nennen.
+
+- „Lege in Notizen eine neue Notiz ‚Einkauf‘ mit Milch, Brot und Käse an.“
+- „Such in Safari nach Zugverbindungen von Berlin nach Hamburg morgen früh und nenn mir die drei schnellsten.“
+- „Stell in den Systemeinstellungen den dunklen Modus ein.“
+- „Öffne in Mail die neueste Nachricht und fasse sie zusammen. Nichts beantworten.“
+
+**Während der Arbeit nachsteuern:** Einfach weiterschreiben. SkY-REA berücksichtigt den Hinweis beim nächsten Schritt.
+
+**Nachfragen:** Der Verlauf bleibt erhalten, „und jetzt noch Butter dazu“ funktioniert. Für ein neues Thema beginnst du besser eine neue Unterhaltung, das ist schneller und günstiger.
+
+**Lange Aufgaben:** Nach 80 Schritten hält SkY-REA an. Mit „weiter“ macht es weiter.
+
+**Wichtig:** SkY-REA fragt nicht vor jeder Aktion nach. Das Modell ist angewiesen, vor dem Senden, Kaufen oder Löschen zu fragen, wenn das nicht dein Auftrag war. Eine Garantie ist das nicht. Bleib bei heiklen Aufgaben dabei.
+
+## 6. Mit Sprache steuern
+
+**Halten:** ⌥ Leertaste gedrückt halten, bei „Ich höre zu …“ sprechen, loslassen. Der Auftrag startet sofort.
+
+**Klicken:** Auf das Mikrofon klicken und sprechen. Nach knapp zwei Sekunden Stille geht der Auftrag los. Sagst du nichts, endet die Aufnahme nach acht Sekunden.
+
+**Abbrechen:** Zweimal Escape. Es wird nichts abgeschickt.
+
+- **Sprache:** Deutsch oder Englisch, umstellbar unter „Bedienung“. Die Erkennung läuft auf deinem Mac. Fehlt das Sprachmodell, lädt macOS es beim ersten Mal.
+- **Vorlesen:** Hast du gesprochen, liest SkY-REA die Antwort vor. Getippte Aufträge beantwortet es stumm. Ein neuer Auftrag oder zweimal Escape beendet das Vorlesen.
+
+## 7. Anhalten
+
+**Zweimal schnell Escape**, egal in welcher App du gerade bist. Das stoppt die laufende Aufgabe, Aufnahme und Vorlesen sowie Programme, die SkY-REA über MCP nutzen.
+
+Schon ausgeführte Schritte macht das nicht rückgängig. Dafür hilft in vielen Apps ⌘Z.
+
+Hat vorher ein MCP-Programm gearbeitet, bleibt es gesperrt, bis du im Fenster **Wieder erlauben** klickst.
+
+## 8. Modell wechseln
+
+Im Fenster oben auf den Modellnamen klicken und ein anderes wählen. Dort steht je Anbieter das Modell, das du eingerichtet hast. „Modelle einrichten …“ öffnet die Einstellungen.
+
+Ein Wechsel beginnt eine neue Unterhaltung. Das neue Modell kennt den bisherigen Verlauf nicht.
+
+## 9. Was SkY-REA in Apps kann
+
+Das Modell wählt diese Funktionen selbst aus. Über MCP stehen sie anderen Programmen unter den Namen in Klammern zur Verfügung.
+
+### Apps auflisten (`list_apps`)
+Zeigt laufende und installierte Apps. *„Welche Apps laufen gerade?“*
+
+### App lesen (`read_app`)
+Öffnet die App bei Bedarf und liest das aktuelle Fenster: alle Knöpfe, Felder und Texte als nummerierte Liste, dazu ein Bild. *„Was steht in der offenen Notiz?“*
+
+### Klicken (`click`)
+Klickt Knöpfe, Links und Felder, auch doppelt oder mit rechts. Menüs werden ausgelesen, ohne sichtbar aufzuklappen. *„Klick in Mail auf Archivieren.“*
+
+### Schreiben (`type_text`)
+Fügt Text an der Schreibmarke ein. Ein Zeilenumbruch drückt Return, in Chats schickt das die Nachricht ab. *„Schreib darunter: Bis morgen.“*
+
+### Werte setzen (`set_value`)
+Ersetzt den ganzen Inhalt eines Feldes oder stellt einen Regler ein. *„Setz den Betreff auf ‚Angebot März‘.“*
+
+### Text markieren (`select_text`)
+Markiert eine bestimmte Stelle. *„Mach das Wort ‚wichtig‘ fett.“*
+
+### Tasten drücken (`press_key`)
+Einzelne Tasten und Kurzbefehle, passend zu deiner Tastaturbelegung. *„Sichere das Dokument mit ⌘S.“*
+
+### Scrollen (`scroll`)
+Blättert im Fenster oder in einem Bereich. *„Lies den Artikel bis zum Ende.“*
+
+### Ziehen (`drag`)
+Verschiebt Dinge oder zieht einen Bereich auf. *„Zieh den Regler ganz nach rechts.“*
+
+### Zusatzaktionen (`run_action`)
+Löst Besonderes aus, das ein Element anbietet, zum Beispiel sein Kontextmenü.
+
+### Warten (`wait`)
+Wartet bis zu 30 Sekunden, etwa bis eine Seite geladen ist.
+
+**Vorder- oder Hintergrund?** Klicks auf Elemente, Texteingabe und Menüs gehen meist im Hintergrund, du kannst weiterarbeiten. Bei Kurzbefehlen, Klicks nach Bildposition, Ziehen und manchem Scrollen holt SkY-REA die App nach vorn und bewegt kurz den Mauszeiger.
+
+## 10. Gesperrte Ziele
+
+| Ziel | Gesperrt |
+|---|---|
+| Passwort-Manager (Passwörter, Schlüsselbundverwaltung, 1Password, Bitwarden, Dashlane, LastPass, NordPass, Proton Pass, KeePassXC, Enpass, Strongbox) | immer |
+| Passwortfelder in allen Apps | immer |
+| Sicherheits- und Anmeldedialoge von macOS | immer |
+| SkY-REA selbst | immer |
+| Terminal-Apps (Terminal, iTerm2, Warp, kitty, WezTerm, Ghostty, Alacritty, Hyper, Rio, Wave, Tabby) | bis du sie freigibst |
+
+Terminals gibst du unter **Einstellungen → Bedienung → Terminal-Apps steuern** frei. Bedenke: Wer ein Terminal bedient, kann auf dem Mac fast alles.
+
+Nicht erfasst sind Terminals, die in anderen Apps stecken, etwa in VS Code oder Cursor.
+
+## 11. MCP: andere Programme steuern den Mac
+
+Über MCP können Claude, ChatGPT-Desktop, Codex, Hermes, OpenCode und andere die Funktionen aus Abschnitt 9 benutzen. Dann denkt das Modell des anderen Programms, SkY-REA führt nur aus. Ein Modell in SkY-REA brauchst du dafür nicht.
+
+1. **Einstellungen → MCP** einschalten. Ab Werk ist es aus.
+2. Das Programm verbinden, siehe [Verbinden](VERBINDEN.md).
+3. Im Fenster siehst du mit „MCP: …“, was gerade passiert.
+
+Solange der Schalter an ist, kann jedes Programm deines Benutzerkontos den Mac über SkY-REA bedienen. Gesperrte Ziele bleiben gesperrt, und zweimal Escape stoppt auch hier.
+
+SkY-REA muss nicht laufen, das andere Programm startet es bei Bedarf.
+
+## 12. Alle Einstellungen
+
+| Bereich | Einstellung | Bedeutung | Ab Werk |
+|---|---|---|---|
+| Modell | Anbieter | Wer das Modell bereitstellt | Lokal |
+| | API-Key | Zugang zum Anbieter | leer |
+| | Server | Adresse des lokalen Servers | Ollama |
+| | Modell | Name des Modells, auch frei eintippbar | leer |
+| | Modell kann Screenshots lesen | Schickt Bilder mit | an |
+| Bedienung | Kurzbefehl | ⌥, ⌃, ⌃⌥ oder ⇧⌘ mit Leertaste | ⌥ Leertaste |
+| | Gesprochene Sprache | Deutsch oder Englisch | Deutsch |
+| | Antwort vorlesen, wenn ich gesprochen habe | Sprachausgabe | an |
+| | Terminal-Apps steuern | Hebt die Sperre für Terminals auf | aus |
+| MCP | Anderen Programmen erlauben … | Schaltet den MCP-Zugriff frei | aus |
+| | Konfiguration kopieren | Text zum Einfügen in andere Programme | – |
+| Freigaben | Drei Zeilen | Stand der macOS-Freigaben | – |
+
+## 13. Datenschutz
+
+**An das Modell gehen** dein Auftrag, der Text der Oberfläche und die Screenshots der Fenster, die SkY-REA bedient. Dazu gehört alles, was dort sichtbar ist, zum Beispiel der Inhalt einer offenen Mail. Bei `list_apps` gehen auch die Namen deiner Apps mit.
+
+| Modell | Wohin |
+|---|---|
+| Anthropic, OpenAI, Gemini, OpenRouter | an diesen Anbieter, bei OpenRouter auch an den Betreiber des Modells |
+| Ollama-Modell mit „cloud“ im Namen | an Ollama |
+| Andere lokale Modelle | bleibt auf deinem Mac |
+| MCP | an das Programm, das SkY-REA benutzt, und dessen Anbieter |
+
+**Auf dem Mac bleibt** deine Stimme. Die Erkennung und das Vorlesen laufen lokal.
+
+**Gespeichert werden** Einstellungen (`local.skyrea.app`) und API-Keys (Schlüsselbund, `local.skyrea.keys`). Verlauf und Screenshots hält SkY-REA nur im Arbeitsspeicher, nach dem Beenden sind sie weg.
+
+## 14. Grenzen
+
+- SkY-REA arbeitet Schritt für Schritt. Ein Auftrag dauert deshalb meist länger, als wenn du selbst klickst.
+- Apps ohne ordentliche Bedienungshilfen, etwa Spiele, gehen nur über Bilder und damit ungenauer.
+- Gelesen wird das aktuelle Fenster, nicht alle Fenster einer App.
+- Systemweite Kurzbefehle wie ⌘Leertaste oder ⌘Tab gehen nicht, weil Tasten nur an die jeweilige App geschickt werden.
+- Bei gesperrtem Bildschirm arbeitet SkY-REA nicht.
+- Webseiten und Mails können versuchen, das Modell mit verstecktem Text umzulenken. Es ist angewiesen, das zu ignorieren, sicher ist das nie.
+
+**Geprüft am 25.12.2026:** Textaufträge mit einem lokalen Modell, Bedienung von TextEdit, Sperrliste, Stopp und MCP. **Noch nicht praktisch geprüft:** Mikrofon, Vorlesen, Anthropic, OpenAI, Gemini und OpenRouter mit echtem Key, Modelle mit Screenshots, Browser und Electron-Apps.
+
+## 15. Fehlerbehebung
+
+| Problem | Lösung |
+|---|---|
+| ⌥ Leertaste tut nichts oder „wird schon von einer anderen App benutzt“ | Unter „Bedienung“ einen anderen Kurzbefehl wählen |
+| Auftrag startet nicht, Freigaben öffnen sich | Bedienungshilfen erlauben |
+| Freigabe ist gesetzt, wird aber nicht erkannt | In den Systemeinstellungen SkY-REA aus der Liste entfernen, neu hinzufügen, App neu starten |
+| „Ohne die Freigabe ‚Bildschirmaufnahme‘ …“ | Freigabe erteilen, SkY-REA neu starten |
+| „Zugriff verweigert. API-Key prüfen.“ | Key neu einfügen und „Laden“ klicken |
+| „Limit erreicht oder Guthaben aufgebraucht.“ | Guthaben beim Anbieter prüfen oder kurz warten |
+| „Modell oder Adresse nicht gefunden.“ | Modell neu aus der Liste wählen, Server-Adresse prüfen |
+| „Der Modell-Server antwortet nicht.“ | Ollama oder LM Studio starten |
+| „Die Antwort des Modells wurde abgeschnitten.“ | Auftrag in kleinere Teile zerlegen |
+| Lokales Modell vergisst den Auftrag | Ollama mit `OLLAMA_CONTEXT_LENGTH=32768` starten oder ein größeres Modell nehmen |
+| Modell dreht sich im Kreis | Anhalten, Auftrag genauer fassen, stärkeres Modell wählen |
+| Klicks landen daneben | Fenster nicht bewegen, während SkY-REA arbeitet |
+| MCP-Programm meldet „MCP access is turned off“ | Schalter unter „MCP“ einschalten |
+| MCP-Programm meldet „The user stopped SkY-REA“ | Im Fenster „Wieder erlauben“ klicken |
+| MCP-Programm meldet „SkY-REA.app wurde nicht gefunden“ | `scripts/build.sh --install` ausführen |
+
+## 16. Aktualisieren und entfernen
+
+**Aktualisieren:** Im Repo-Ordner:
+
+```sh
+git pull
+scripts/build.sh --install
+```
+
+Einstellungen, API-Keys und Freigaben bleiben erhalten, solange die App mit derselben Signatur gebaut wird.
+
+**Entfernen:** SkY-REA beenden, dann:
+
+```sh
+rm -rf /Applications/SkY-REA.app ~/Library/Application\ Support/SkyREA
+defaults delete local.skyrea.app
+tccutil reset All local.skyrea.app
+```
+
+Die API-Keys löschst du in der Schlüsselbundverwaltung: nach `local.skyrea.keys` suchen und die Einträge entfernen. Plugins in anderen Programmen entfernst du wie in [Verbinden](VERBINDEN.md) beschrieben.

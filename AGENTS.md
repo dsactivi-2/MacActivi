@@ -1,0 +1,69 @@
+# AGENTS.md – SkY-REA
+
+Menüleisten-App für macOS in Swift. Ein Modell bedient Apps über Accessibility, Screenshots und synthetische Eingaben. Antworte auf Deutsch, Code-Kommentare und Texte für Modelle bleiben Englisch, Texte in der Oberfläche Deutsch.
+
+## Befehle
+
+```sh
+scripts/build.sh             # Release-Build, signiert, dist/SkY-REA.app
+scripts/build.sh --install   # ersetzt zusätzlich /Applications/SkY-REA.app und startet sie: nur nach Freigabe
+scripts/test.sh              # Pflicht vor jedem Commit
+scripts/test.sh --live       # Spracherkennung und Lauf mit lokalem Ollama
+claude plugin validate --strict plugins/sky-rea
+hermes plugins validate plugins/sky-rea
+```
+
+Nicht direkt `swift build` oder `swift test` verwenden. Ohne Xcode fehlen dem SDK 27 die SwiftUI-Makros, und SwiftPM findet die Test-Makros nicht zuverlässig. Die Skripte setzen SDK und Plugin-Pfad.
+
+## Aufbau
+
+| Pfad | Aufgabe |
+|---|---|
+| `Sources/SkyREACore/Agent.swift` | Schleife aus Modellantwort und Tool-Aufrufen, Systemprompt |
+| `Sources/SkyREACore/Provider.swift`, `Wire.swift` | Anbieter, HTTP und drei Nachrichtenformate (Anthropic Messages, OpenAI Responses, Chat Completions) |
+| `Sources/SkyREACore/Tools.swift` | Tool-Namen und Schemas, gemeinsam für Modelle und MCP |
+| `Sources/SkyREACore/Computer.swift` | Führt Tools nacheinander an echten Apps aus |
+| `Sources/SkyREACore/TreeReader.swift`, `Tree.swift`, `Element.swift` | Oberfläche als nummerierte Liste und Änderungen dazu |
+| `Sources/SkyREACore/Screenshot.swift`, `Input.swift`, `Keys.swift` | Fensterbild, Maus, Tastatur |
+| `Sources/SkyREACore/Policy.swift` | Feste Sperrliste |
+| `Sources/SkyREACore/MCPServer.swift`, `Socket.swift` | MCP-Protokoll, Unix-Socket und Brücke (`SkyREA mcp`) |
+| `Sources/SkyREACore/Dictation.swift` | Lokale Spracherkennung |
+| `Sources/SkyREA/` | Fenster, Einstellungen, Kurzbefehle, Zustand (`AppModel`) |
+| `plugins/sky-rea/` | Plugin mit MCP-Server und Skills |
+
+`SkyREACore` ist frei von UI und testbar. `SkyREA` läuft mit `MainActor` als Standard-Isolation.
+
+## Regeln, die leicht brechen
+
+- **Sperrliste:** `policy.block` muss greifen, bevor eine App gelesen, geöffnet oder entminimiert wird. Passwortfelder werden nie gelesen oder beschrieben. Lockerungen nur nach Rücksprache.
+- **Keine Rückfragen vor Aktionen:** So entschieden. Schutz sind Sperrliste, Systemprompt und Stopp.
+- **Verlauf nur anhängen:** Antworten der Modelle unverändert zurücksenden, auch unbekannte Felder (Thinking-Signaturen, `reasoning_details`, `extra_content`). Sonst gibt es Fehler oder der Denkverlauf geht verloren. Ausnahmen sind `ImageLimit` und der kompakte Modus für lokale Modelle.
+- **Jeder Tool-Aufruf braucht ein Ergebnis**, auch nach einem Stopp.
+- **Lokale Modelle bekommen immer den vollen Zustand**, weil ihre älteren Zustände gekürzt werden.
+- **Synthetische Eingaben tragen `Input.marker`.** Ohne Marker würde ein Escape des Agenten den Stopp auslösen.
+- **Bilder höchstens 1568 px und 1568 Kacheln.** Größere verkleinert der Anbieter, dann stimmen Klick-Koordinaten nicht mehr.
+- **`fastResults` nicht einschalten.** Es verschluckt deutsche Wörter.
+- **MCP ist standardmäßig aus**, und der Socket nimmt nur Prozesse mit derselben Signatur an. Hardened Runtime bleibt an, sonst könnten andere Programme Code einschleusen und die Freigaben mitbenutzen.
+- **API-Keys nur im Schlüsselbund**, nie in Einstellungen, Logs oder Fehlermeldungen. Versand nur über https oder an diesen Mac.
+- **Fehlertexte doppelt:** `text` ist für das Modell (Englisch), `notice` für den Nutzer (Deutsch).
+
+## Änderungen
+
+- **Tool geändert:** `Tools.swift`, `Computer.perform`, `AppModel.describe`, Tests, Skill `sky-rea-bedienen` und Gebrauchsanweisung zusammen anpassen.
+- **Fehlermeldung oder Einstellung umbenannt:** Tabellen in beiden Skills und in der Gebrauchsanweisung nachziehen.
+- **Neue Version:** in `scripts/build.sh`, `MCPServer.swift`, `plugins/sky-rea/plugin.json` und `plugins/sky-rea/.claude-plugin/plugin.json` gleich setzen.
+- **Plugin:** `plugin.json` und `mcp.json` folgen Agent Plugins **1.0.0**. Codex und Hermes lehnen andere Schema-Versionen ab.
+- Schnittstellen von Anbietern und MCP vor Änderungen in der aktuellen Doku prüfen, nicht aus dem Gedächtnis.
+- Keine neuen Abhängigkeiten ohne Begründung. Bisher gibt es keine.
+
+## Testen an echten Apps
+
+- Tests in `Tests/` bedienen keine echten Apps. Dabei soll es bleiben.
+- Läufe mit echten Apps nur nach Freigabe, in einem neuen leeren Dokument, ohne zu sichern. Danach aufräumen.
+- macOS-Freigaben erteilt nur der Nutzer. Nicht per Skript oder Steuerungstool setzen.
+
+## Grenzen
+
+- Kein Code, keine Prompts, Bilder, Töne oder Endpunkte aus fremden Apps übernehmen.
+- Keine Secrets, persönlichen Daten oder lokalen Nutzerpfade ins Repo. `dist/` und `.build/` bleiben draußen.
+- Conventional Commits, nur eigene Dateien stagen. Push, Release und Installation nur nach Freigabe.

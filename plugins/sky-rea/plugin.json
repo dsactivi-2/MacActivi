@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "sky-rea",
+  "version": "1.0.0",
+  "description": "Bedient Apps auf diesem Mac über SkY-REA: lesen, klicken, tippen, scrollen, Menüs auslösen.",
+  "author": { "name": "dsactivi-2" },
+  "repository": "https://github.com/dsactivi-2/Sky-REA",
+  "keywords": ["macos", "computer-use", "mcp", "accessibility"]
+}
