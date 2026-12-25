@@ -1,9 +1,9 @@
 {
-  "name": "sky-rea",
+  "name": "macactivi",
   "plugins": [
     {
-      "name": "sky-rea",
-      "source": { "source": "local", "path": "./plugins/sky-rea" }
+      "name": "macactivi",
+      "source": { "source": "local", "path": "./plugins/macactivi" }
     }
   ]
 }

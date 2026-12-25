@@ -1,12 +1,12 @@
 {
-  "name": "sky-rea",
+  "name": "macactivi",
   "owner": { "name": "dsactivi-2" },
-  "description": "Plugin für die Mac-Steuerung mit SkY-REA",
+  "description": "Plugin für die Mac-Steuerung mit MacActivi",
   "plugins": [
     {
-      "name": "sky-rea",
-      "source": "./plugins/sky-rea",
-      "description": "Bedient Apps auf diesem Mac über SkY-REA"
+      "name": "macactivi",
+      "source": "./plugins/macactivi",
+      "description": "Bedient Apps auf diesem Mac über MacActivi"
     }
   ]
 }

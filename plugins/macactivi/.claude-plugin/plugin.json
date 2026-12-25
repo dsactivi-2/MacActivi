@@ -1,0 +1,12 @@
+{
+  "name": "macactivi",
+  "displayName": "MacActivi",
+  "version": "1.1.0",
+  "description": "Bedient Apps auf diesem Mac über MacActivi: lesen, klicken, tippen, scrollen, Menüs auslösen.",
+  "author": { "name": "dsactivi-2" },
+  "repository": "https://github.com/dsactivi-2/MacActivi",
+  "keywords": ["macos", "computer-use", "mcp", "accessibility"],
+  "mcpServers": {
+    "macactivi": { "command": "${CLAUDE_PLUGIN_ROOT}/bin/macactivi-mcp" }
+  }
+}

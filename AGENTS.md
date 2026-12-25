@@ -1,17 +1,17 @@
-# AGENTS.md – SkY-REA
+# AGENTS.md – MacActivi
 
 Menüleisten-App für macOS in Swift. Ein Modell bedient Apps über Accessibility, Screenshots und synthetische Eingaben. Antworte auf Deutsch, Code-Kommentare und Texte für Modelle bleiben Englisch, Texte in der Oberfläche Deutsch.
 
 ## Befehle
 
 ```sh
-scripts/build.sh             # Release-Build, signiert, dist/SkY-REA.app
-scripts/build.sh --install   # ersetzt zusätzlich /Applications/SkY-REA.app und startet sie: nur nach Freigabe
+scripts/build.sh             # Release-Build, signiert, dist/MacActivi.app
+scripts/build.sh --install   # ersetzt zusätzlich /Applications/MacActivi.app und startet sie: nur nach Freigabe
 scripts/test.sh              # Pflicht vor jedem Commit
 scripts/test.sh --live       # Spracherkennung, Kalibrierung und Lauf über Ollama, optional mit Modellname
 scripts/selftest.sh          # Tools, Sperrliste, Passwortfelder, Notausstopp am echten Bildschirm
-claude plugin validate --strict plugins/sky-rea
-hermes plugins validate plugins/sky-rea
+claude plugin validate --strict plugins/macactivi
+hermes plugins validate plugins/macactivi
 ```
 
 Nicht direkt `swift build` oder `swift test` verwenden. Ohne Xcode fehlen dem SDK 27 die SwiftUI-Makros, und SwiftPM findet die Test-Makros nicht zuverlässig. Die Skripte setzen SDK und Plugin-Pfad.
@@ -20,20 +20,20 @@ Nicht direkt `swift build` oder `swift test` verwenden. Ohne Xcode fehlen dem SD
 
 | Pfad | Aufgabe |
 |---|---|
-| `Sources/SkyREACore/Agent.swift` | Schleife aus Modellantwort und Tool-Aufrufen, Systemprompt |
-| `Sources/SkyREACore/Provider.swift`, `Wire.swift` | Anbieter, HTTP und drei Nachrichtenformate (Anthropic Messages, OpenAI Responses, Chat Completions) |
-| `Sources/SkyREACore/Calibration.swift` | Testet ein Modell mit gemalten Bildern und findet heraus, wie es Stellen im Bild angibt |
-| `Sources/SkyREACore/Tools.swift` | Tool-Namen und Schemas, gemeinsam für Modelle und MCP |
-| `Sources/SkyREACore/Computer.swift` | Führt Tools nacheinander an echten Apps aus |
-| `Sources/SkyREACore/TreeReader.swift`, `Tree.swift`, `Element.swift` | Oberfläche als nummerierte Liste und Änderungen dazu |
-| `Sources/SkyREACore/Screenshot.swift`, `Input.swift`, `Keys.swift` | Fensterbild, Maus, Tastatur |
-| `Sources/SkyREACore/Policy.swift` | Feste Sperrliste |
-| `Sources/SkyREACore/MCPServer.swift`, `Socket.swift` | MCP-Protokoll, Unix-Socket und Brücke (`SkyREA mcp`) |
-| `Sources/SkyREACore/Dictation.swift` | Lokale Spracherkennung |
-| `Sources/SkyREA/` | Fenster, Einstellungen, Kurzbefehle, Zustand (`AppModel`) |
-| `plugins/sky-rea/` | Plugin mit MCP-Server und Skills |
+| `Sources/MacActiviCore/Agent.swift` | Schleife aus Modellantwort und Tool-Aufrufen, Systemprompt |
+| `Sources/MacActiviCore/Provider.swift`, `Wire.swift` | Anbieter, HTTP und drei Nachrichtenformate (Anthropic Messages, OpenAI Responses, Chat Completions) |
+| `Sources/MacActiviCore/Calibration.swift` | Testet ein Modell mit gemalten Bildern und findet heraus, wie es Stellen im Bild angibt |
+| `Sources/MacActiviCore/Tools.swift` | Tool-Namen und Schemas, gemeinsam für Modelle und MCP |
+| `Sources/MacActiviCore/Computer.swift` | Führt Tools nacheinander an echten Apps aus |
+| `Sources/MacActiviCore/TreeReader.swift`, `Tree.swift`, `Element.swift` | Oberfläche als nummerierte Liste und Änderungen dazu |
+| `Sources/MacActiviCore/Screenshot.swift`, `Input.swift`, `Keys.swift` | Fensterbild, Maus, Tastatur |
+| `Sources/MacActiviCore/Policy.swift` | Feste Sperrliste |
+| `Sources/MacActiviCore/MCPServer.swift`, `Socket.swift` | MCP-Protokoll, Unix-Socket und Brücke (`MacActivi mcp`) |
+| `Sources/MacActiviCore/Dictation.swift` | Lokale Spracherkennung |
+| `Sources/MacActivi/` | Fenster, Einstellungen, Kurzbefehle, Zustand (`AppModel`) |
+| `plugins/macactivi/` | Plugin mit MCP-Server und Skills |
 
-`SkyREACore` ist frei von UI und testbar. `SkyREA` läuft mit `MainActor` als Standard-Isolation.
+`MacActiviCore` ist frei von UI und testbar. `MacActivi` läuft mit `MainActor` als Standard-Isolation.
 
 ## Regeln, die leicht brechen
 
@@ -56,10 +56,11 @@ Nicht direkt `swift build` oder `swift test` verwenden. Ohne Xcode fehlen dem SD
 
 ## Änderungen
 
-- **Tool geändert:** `Tools.swift`, `Computer.perform`, `AppModel.describe`, Tests, `SelfTest.swift`, Skill `sky-rea-bedienen` und Gebrauchsanweisung zusammen anpassen.
+- **Tool geändert:** `Tools.swift`, `Computer.perform`, `AppModel.describe`, Tests, `SelfTest.swift`, Skill `macactivi-bedienen` und Gebrauchsanweisung zusammen anpassen.
 - **Texte zu `x` und `y` in `Tools.swift` oder die Bilder in `Calibration.swift` geändert:** mit `scripts/test.sh --live` und mindestens zwei Modellen gegenprüfen.
 - **Fehlermeldung oder Einstellung umbenannt:** Tabellen in beiden Skills und in der Gebrauchsanweisung nachziehen.
-- **Neue Version:** in `scripts/build.sh`, `MCPServer.swift`, `plugins/sky-rea/plugin.json` und `plugins/sky-rea/.claude-plugin/plugin.json` gleich setzen.
+- **Alter Name:** `local.skyrea.*` steht nur noch in `Preferences.takeOver` und in der Gebrauchsanweisung. Das übernimmt Einstellungen und API-Keys aus der Zeit als SkY-REA und bleibt so.
+- **Neue Version:** in `scripts/build.sh`, `MCPServer.swift`, `plugins/macactivi/plugin.json` und `plugins/macactivi/.claude-plugin/plugin.json` gleich setzen.
 - **Plugin:** `plugin.json` und `mcp.json` folgen Agent Plugins **1.0.0**. Codex und Hermes lehnen andere Schema-Versionen ab.
 - Schnittstellen von Anbietern und MCP vor Änderungen in der aktuellen Doku prüfen, nicht aus dem Gedächtnis.
 - Keine neuen Abhängigkeiten ohne Begründung. Bisher gibt es keine.

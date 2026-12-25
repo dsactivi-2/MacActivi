@@ -1,0 +1,14 @@
+#!/bin/sh
+# Starts the MCP bridge of the installed MacActivi app. Messages go to stderr, stdout belongs to MCP.
+binary=Contents/MacOS/MacActivi
+
+for app in /Applications/MacActivi.app "$HOME/Applications/MacActivi.app"; do
+    [ -x "$app/$binary" ] && exec "$app/$binary" mcp
+done
+
+# Not in a usual folder: ask macOS where the app is registered.
+app=$(/usr/bin/osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSWorkspace.sharedWorkspace.URLForApplicationWithBundleIdentifier("io.activi.macactivi").path.js' 2>/dev/null)
+[ -n "$app" ] && [ -x "$app/$binary" ] && exec "$app/$binary" mcp
+
+echo "MacActivi.app wurde nicht gefunden. Bitte bauen und einmal starten: scripts/build.sh --install" >&2
+exit 1
