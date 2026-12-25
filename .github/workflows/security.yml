@@ -58,4 +58,4 @@ jobs:
           chmod +x osv-scanner_linux_amd64
 
       - name: Scan dependencies
-        run: ./osv-scanner_linux_amd64 scan source -r .
+        run: ./osv-scanner_linux_amd64 scan source --allow-no-lockfiles -r .
