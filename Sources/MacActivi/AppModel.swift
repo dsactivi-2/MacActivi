@@ -372,7 +372,12 @@ final class AppModel {
                     await transcription.cancel()
                     return
                 }
-                microphone = try Microphone(transcription)
+                do {
+                    microphone = try Microphone(transcription)
+                } catch {
+                    await transcription.cancel()
+                    throw error
+                }
                 self.transcription = transcription
                 listening = .on
                 // A forgotten conversation must not keep the microphone on.
@@ -470,7 +475,7 @@ final class AppModel {
 }
 
 extension Result where Failure == any Error {
-    fileprivate init(_ body: () async throws -> Success) async {
+    init(_ body: () async throws -> Success) async {
         do { self = .success(try await body()) } catch { self = .failure(error) }
     }
 }

@@ -175,7 +175,7 @@ public actor Computer {
             guard let action = element.actions.first(where: { $0.lowercased() == wanted || $0.lowercased() == "ax" + wanted })
             else { throw ToolError("This element has no such action. Available: \(element.actions.joined(separator: ", "))") }
             try await announce(element)
-            try check(element.perform(action))
+            try check(element.perform(action), mayBlock: true)
         case "wait":
             let seconds = arguments["seconds"]?.double ?? 1
             try await Task.sleep(for: .seconds(min(max(seconds, 0.2), 30)))
@@ -214,7 +214,7 @@ public actor Computer {
             }
             guard let frame = chosen.frame, frame.width > 0, frame.height > 0 else {
                 // Closed menu entries have no position but can still be pressed.
-                try check(chosen.perform(kAXPressAction))
+                try check(chosen.perform(kAXPressAction), mayBlock: true)
                 return
             }
             point = CGPoint(x: frame.midX, y: frame.midY)
@@ -281,7 +281,7 @@ public actor Computer {
     private func scroll(_ arguments: JSON, on target: Target) async throws {
         let direction = try text("direction", arguments).lowercased()
         let pages = min(max(arguments["pages"]?.double ?? 1, 0.1), 20)
-        let start = arguments["element"] == nil ? target.window : try element(arguments, in: target)
+        let start = (arguments["element"] ?? .null) == .null ? target.window : try element(arguments, in: target)
         guard let start else { throw ToolError("The app has no open window.") }
         let area = start.ancestor(role: "AXScrollArea") ?? start
 
@@ -639,9 +639,12 @@ public actor Computer {
         )
     }
 
-    private func check(_ result: AXError) throws {
+    /// `mayBlock`: menus and dialogs keep an action waiting until they close. That is a success.
+    private func check(_ result: AXError, mayBlock: Bool = false) throws {
         switch result {
-        case .success, .cannotComplete: return
+        case .success: return
+        case .cannotComplete where mayBlock: return
+        case .cannotComplete: throw ToolError("The app did not answer in time. Call read_app and check the result.")
         case .invalidUIElement: throw ToolError("The element does not exist any more. Call read_app.")
         case .actionUnsupported, .attributeUnsupported: throw ToolError("The element does not support this.")
         default: throw ToolError("macOS refused the action (code \(result.rawValue)).")

@@ -59,7 +59,7 @@ Nicht direkt `swift build` oder `swift test` verwenden. Ohne Xcode fehlen dem SD
 - **Tool geändert:** `Tools.swift`, `Computer.perform`, `AppModel.describe`, Tests, `SelfTest.swift`, Skill `macactivi-bedienen` und Gebrauchsanweisung zusammen anpassen.
 - **Texte zu `x` und `y` in `Tools.swift` oder die Bilder in `Calibration.swift` geändert:** mit `scripts/test.sh --live` und mindestens zwei Modellen gegenprüfen.
 - **Fehlermeldung oder Einstellung umbenannt:** Tabellen in beiden Skills und in der Gebrauchsanweisung nachziehen.
-- **Alter Name:** `local.skyrea.*` steht nur noch in `Preferences.takeOver` und in der Gebrauchsanweisung. Das übernimmt Einstellungen und API-Keys aus der Zeit als SkY-REA und bleibt so.
+- **Alter Name:** `local.skyrea.*` steht nur noch in `Preferences.takeOver`, `Policy` und der Gebrauchsanweisung. `takeOver` übernimmt Einstellungen und API-Keys aus der Zeit als SkY-REA und bleibt so.
 - **Neue Version:** in `scripts/build.sh`, `MCPServer.swift`, `plugins/macactivi/plugin.json` und `plugins/macactivi/.claude-plugin/plugin.json` gleich setzen.
 - **Plugin:** `plugin.json` und `mcp.json` folgen Agent Plugins **1.0.0**. Codex und Hermes lehnen andere Schema-Versionen ab.
 - Schnittstellen von Anbietern und MCP vor Änderungen in der aktuellen Doku prüfen, nicht aus dem Gedächtnis.

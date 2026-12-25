@@ -133,6 +133,8 @@ final class SelfTest {
         check("scroll: bis zum Anfang", top == 0)
         await call("scroll", ["element": await number("\"Fläche\""), "direction": "down", "pages": 2])
         check("scroll: Mausrad, wo es keinen Rollbalken gibt", state["wheel"] as? Double == -288, "\(state["wheel"] ?? "")")
+        output = await call("scroll", ["element": .null, "direction": "down"])
+        check("scroll: ganzes Fenster, wenn das Element leer ist", !output.isError, output.text)
 
         await call("set_value", ["element": await number("\"Regler\""), "value": "7"])
         check("set_value: Regler", state["slider"] as? Double == 7)

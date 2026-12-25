@@ -6,7 +6,8 @@ import Testing
 @Suite struct ControlTests {
     @Test(arguments: [
         "com.apple.Passwords", "com.apple.keychainaccess", "com.1password.1password", "com.bitwarden.desktop",
-        "com.apple.SecurityAgent", "com.apple.Terminal", "com.googlecode.iterm2", "org.tabby", Policy.ownBundleID,
+        "com.apple.SecurityAgent", "com.apple.Terminal", "com.googlecode.iterm2", "org.tabby",
+        Policy.ownBundleID, "local.skyrea.app",
     ])
     func blocksSensitiveApps(id: String) {
         #expect(Policy().block(bundleID: id) != nil)

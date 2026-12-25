@@ -83,6 +83,7 @@ private struct ModelSettings: View {
             models = []
             filter = ""
             problem = nil
+            isLoading = false
             if !provider.needsKey || !key.isEmpty { load() }
         }
         .onDisappear(perform: saveKey)
@@ -135,11 +136,12 @@ private struct ModelSettings: View {
         isLoading = true
         problem = nil
         Task {
+            let result = await Result { try await config.models() }
+            // Another provider chosen in the meantime has its own list.
+            guard provider == self.provider else { return }
             do {
-                let list = try await config.models()
-                guard provider == self.provider else { return }
-                models = list
-                if list.isEmpty { problem = "Keine passenden Modelle gefunden." }
+                models = try result.get()
+                if models.isEmpty { problem = "Keine passenden Modelle gefunden." }
             } catch let error as URLError where error.code == .cannotConnectToHost {
                 problem = "Der Server antwortet nicht. Läuft er?"
             } catch {

@@ -3,6 +3,8 @@ import Foundation
 /// Fixed list of targets the agent never reads or controls.
 public struct Policy: Sendable {
     public static let ownBundleID = "io.activi.macactivi"
+    /// SkY-REA, as the app was called until version 1.0. It could be used to change the settings of this one.
+    private static let formerBundleID = "local.skyrea.app"
 
     public struct Block: Sendable {
         /// For the model.
@@ -37,7 +39,7 @@ public struct Policy: Sendable {
         guard let id = bundleID?.lowercased() else { return nil }
         func matches(_ list: [String]) -> Bool { list.contains { id.hasPrefix($0) } }
 
-        if id == Self.ownBundleID {
+        if id == Self.ownBundleID || id == Self.formerBundleID {
             return Block(message: "MacActivi does not control itself.", notice: "MacActivi bedient sich nicht selbst.")
         }
         if matches(Self.secrets) {
