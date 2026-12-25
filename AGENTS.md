@@ -31,6 +31,7 @@ Nicht direkt `swift build` oder `swift test` verwenden. Ohne Xcode fehlen dem SD
 | `Sources/MacActiviCore/MCPServer.swift`, `Socket.swift` | MCP-Protokoll, Unix-Socket und Brücke (`MacActivi mcp`) |
 | `Sources/MacActiviCore/Dictation.swift` | Lokale Spracherkennung |
 | `Sources/MacActivi/` | Fenster, Einstellungen, Kurzbefehle, Zustand (`AppModel`) |
+| `Sources/MacActivi/Logo.swift`, `scripts/icon/` | Logo als Vektor für Icon, Menüleiste und Fenster. `scripts/build.sh` erzeugt daraus das App-Icon |
 | `plugins/macactivi/` | Plugin mit MCP-Server und Skills |
 
 `MacActiviCore` ist frei von UI und testbar. `MacActivi` läuft mit `MainActor` als Standard-Isolation.

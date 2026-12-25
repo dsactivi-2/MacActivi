@@ -27,7 +27,7 @@ MacActivi bedient Apps auf deinem Mac. Du gibst einen Auftrag, ein KI-Modell sie
 scripts/build.sh --install
 ```
 
-Das baut die App, legt sie nach `/Applications` und startet sie. MacActivi hat kein Symbol im Dock, sondern oben in der **Menüleiste** (ein Mauszeiger mit Strahlen).
+Das baut die App, legt sie nach `/Applications` und startet sie. MacActivi hat kein Symbol im Dock, sondern oben in der **Menüleiste** (das A aus zwei Balken).
 
 | Menüpunkt | Wirkung |
 |---|---|
@@ -317,19 +317,21 @@ Einstellungen, API-Keys und Freigaben bleiben erhalten, solange die App mit ders
 **Umstieg von SkY-REA:** So hieß die App bis Version 1.0. MacActivi übernimmt beim ersten Start Einstellungen und API-Keys. Fragt macOS dabei nach dem Schlüsselbund, erlaube den Zugriff. Die Freigaben aus Abschnitt 2 musst du neu erteilen und MCP-Programme mit den neuen Namen [neu verbinden](VERBINDEN.md). Beende SkY-REA vorher, sonst reagieren beide Apps auf dieselben Tasten. Läuft MacActivi, entfernst du die Reste so:
 
 ```sh
-rm -rf ~/Library/Application\ Support/SkyREA
-defaults delete local.skyrea.app
 tccutil reset All local.skyrea.app
+defaults delete local.skyrea.app
+rm -rf ~/Library/Application\ Support/SkyREA
 ```
+
+Lösche die alte App erst danach, sonst findet `tccutil` ihre Freigaben nicht mehr.
 
 Alte API-Keys stehen in der Schlüsselbundverwaltung unter `local.skyrea.keys`.
 
 **Entfernen:** MacActivi beenden, dann:
 
 ```sh
-rm -rf /Applications/MacActivi.app ~/Library/Application\ Support/MacActivi
-defaults delete io.activi.macactivi
 tccutil reset All io.activi.macactivi
+defaults delete io.activi.macactivi
+rm -rf /Applications/MacActivi.app ~/Library/Application\ Support/MacActivi
 ```
 
 Die API-Keys löschst du in der Schlüsselbundverwaltung: nach `io.activi.macactivi.keys` suchen und die Einträge entfernen. Plugins in anderen Programmen entfernst du wie in [Verbinden](VERBINDEN.md) beschrieben.

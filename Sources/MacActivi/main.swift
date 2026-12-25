@@ -51,7 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
         NSApp.mainMenu = makeMainMenu()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "cursorarrow.rays", accessibilityDescription: "MacActivi")
+        statusItem.button?.image = Logo.menuBarImage()
         statusItem.menu = makeStatusMenu()
 
         shortcuts = GlobalShortcuts { [weak self] action, isDown in

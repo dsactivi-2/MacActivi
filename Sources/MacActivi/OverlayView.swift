@@ -25,6 +25,7 @@ struct OverlayView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
+            Logo(gap: 0.07).frame(height: 15)
             Menu {
                 ForEach(Provider.allCases) { provider in
                     let name = model.preferences[provider].model
