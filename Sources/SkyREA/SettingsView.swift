@@ -1,5 +1,6 @@
 import ApplicationServices
 import AVFoundation
+import Carbon.HIToolbox
 import SkyREACore
 import SwiftUI
 
@@ -128,11 +129,12 @@ private struct UsageSettings: View {
     var body: some View {
         Form {
             Section {
-                Picker("Kurzbefehl", selection: $model.preferences.shortcut) {
-                    ForEach(Preferences.Shortcut.allCases) { Text($0.title).tag($0) }
-                }
+                ShortcutField(model: model, action: .window)
+                ShortcutField(model: model, action: .conversation)
+            } header: {
+                Text("Kurzbefehle")
             } footer: {
-                Text("Kurz drücken öffnet das Fenster. Gedrückt halten nimmt Sprache auf. Zweimal Escape hält alles an.")
+                Text("Klicke auf ein Feld und drücke die gewünschten Tasten. Zweimal Escape hält immer alles an.")
             }
             Section("Sprache") {
                 Picker("Gesprochene Sprache", selection: $model.preferences.language) {
@@ -149,6 +151,82 @@ private struct UsageSettings: View {
                 Text("Passwort-Manager, Passwortfelder und Sicherheitsdialoge von macOS sind immer gesperrt.")
             }
         }
+    }
+}
+
+/// Shows a shortcut. After a click, the next keys the user presses replace it.
+private struct ShortcutField: View {
+    @Bindable var model: AppModel
+    let action: ShortcutAction
+    @State private var monitor: Any?
+    @State private var note: String?
+
+    private var isRecording: Bool { model.recordingShortcut == action }
+    private var shortcut: Shortcut? {
+        action == .window ? model.preferences.shortcut : model.preferences.conversationShortcut
+    }
+    private var other: Shortcut? {
+        action == .window ? model.preferences.conversationShortcut : model.preferences.shortcut
+    }
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 6) {
+                Button(isRecording ? "Tasten drücken …" : shortcut?.title ?? "Festlegen …") {
+                    if isRecording { stop() } else { start() }
+                }
+                .foregroundStyle(isRecording ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                if action == .conversation, shortcut != nil, !isRecording {
+                    Button("Kurzbefehl entfernen", systemImage: "xmark.circle.fill") {
+                        model.preferences.conversationShortcut = nil
+                        note = nil
+                    }
+                    .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+                    .help("Kurzbefehl entfernen")
+                }
+            }
+        } label: {
+            Text(action == .window ? "Fenster" : "Gespräch")
+            Text(action == .window ? "Kurz drücken: öffnen. Halten: sprechen" : "Einmal drücken: an. Noch einmal: aus")
+            if let note { Text(note).foregroundStyle(.orange) }
+        }
+        .onChange(of: isRecording) { if !isRecording { removeMonitor() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
+            guard isRecording else { return }
+            note = "Es kamen keine Tasten an. Vermutlich benutzt sie schon eine andere App."
+            stop()
+        }
+        .onDisappear { if isRecording { stop() } }
+    }
+
+    private func start() {
+        note = nil
+        model.recordingShortcut = action
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if !event.isARepeat { take(Shortcut(event)) }
+            return nil
+        }
+    }
+
+    private func stop() {
+        removeMonitor()
+        model.recordingShortcut = nil
+    }
+
+    private func removeMonitor() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+
+    private func take(_ new: Shortcut) {
+        if new == Shortcut(code: kVK_Escape, modifiers: 0) { return stop() }
+        note = new == other ? "Diese Tasten hast du schon vergeben." : new.problem
+        guard note == nil else { return }
+        if GlobalShortcuts.isClaimed(new) {
+            note = "Eine andere App benutzt diese Tasten auch. Reagiert die falsche, nimm andere."
+        }
+        if action == .window { model.preferences.shortcut = new } else { model.preferences.conversationShortcut = new }
+        stop()
     }
 }
 

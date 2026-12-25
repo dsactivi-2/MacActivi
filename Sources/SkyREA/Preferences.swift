@@ -1,4 +1,3 @@
-import Carbon.HIToolbox
 import Foundation
 import SkyREACore
 
@@ -9,37 +8,33 @@ struct Preferences: Codable, Equatable {
         var sendsScreenshots = true
     }
 
-    enum Shortcut: String, Codable, CaseIterable, Identifiable {
-        case optionSpace, controlSpace, controlOptionSpace, commandShiftSpace
-
-        var id: String { rawValue }
-
-        var title: String {
-            switch self {
-            case .optionSpace: "⌥ Leertaste"
-            case .controlSpace: "⌃ Leertaste"
-            case .controlOptionSpace: "⌃⌥ Leertaste"
-            case .commandShiftSpace: "⇧⌘ Leertaste"
-            }
-        }
-
-        var modifiers: Int {
-            switch self {
-            case .optionSpace: optionKey
-            case .controlSpace: controlKey
-            case .controlOptionSpace: controlKey | optionKey
-            case .commandShiftSpace: cmdKey | shiftKey
-            }
-        }
-    }
-
     var provider = Provider.local
     var choices: [String: Choice] = [:]
-    var shortcut = Shortcut.optionSpace
+    var shortcut = Shortcut.standard
+    /// Turns the spoken conversation on and off.
+    var conversationShortcut: Shortcut?
     var language = "de-DE"
     var readsAloud = true
     var allowsTerminals = false
     var allowsMCP = false
+
+    init() {}
+
+    init(from decoder: any Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        // Entries that an older version did not save keep their default, the others survive.
+        func read<Value: Decodable>(_ key: CodingKeys, _ fallback: Value) -> Value {
+            (try? saved.decodeIfPresent(Value.self, forKey: key)) ?? fallback
+        }
+        provider = read(.provider, provider)
+        choices = read(.choices, choices)
+        shortcut = read(.shortcut, shortcut)
+        conversationShortcut = try? saved.decodeIfPresent(Shortcut.self, forKey: .conversationShortcut)
+        language = read(.language, language)
+        readsAloud = read(.readsAloud, readsAloud)
+        allowsTerminals = read(.allowsTerminals, allowsTerminals)
+        allowsMCP = read(.allowsMCP, allowsMCP)
+    }
 
     subscript(provider: Provider) -> Choice {
         get { choices[provider.rawValue] ?? Choice() }

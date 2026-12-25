@@ -30,7 +30,7 @@ cat > "$staging/Contents/Info.plist" <<'PLIST'
     <key>CFBundleDevelopmentRegion</key><string>de</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
-    <key>NSMicrophoneUsageDescription</key><string>SkY-REA hört zu, solange du den Kurzbefehl hältst oder auf das Mikrofon klickst. Die Erkennung läuft auf diesem Mac.</string>
+    <key>NSMicrophoneUsageDescription</key><string>SkY-REA hört zu, wenn du den Kurzbefehl hältst, auf das Mikrofon klickst oder ein Gespräch einschaltest. Die Erkennung läuft auf diesem Mac.</string>
     <key>NSSpeechRecognitionUsageDescription</key><string>SkY-REA wandelt gesprochene Aufträge auf diesem Mac in Text um.</string>
     <key>NSAppTransportSecurity</key>
     <dict><key>NSAllowsLocalNetworking</key><true/></dict>

@@ -2,13 +2,17 @@ import AppKit
 import Carbon.HIToolbox
 import SkyREACore
 
-/// Global shortcut that reports both pressing and releasing.
-final class GlobalShortcut {
-    private var hotKey: EventHotKeyRef?
-    private var handler: EventHandlerRef?
-    private let onChange: (_ isDown: Bool) -> Void
+enum ShortcutAction: UInt32 {
+    case window = 1, conversation
+}
 
-    init(onChange: @escaping (_ isDown: Bool) -> Void) {
+/// Global shortcuts that report both pressing and releasing.
+final class GlobalShortcuts {
+    private var hotKeys: [EventHotKeyRef] = []
+    private var handler: EventHandlerRef?
+    private let onChange: (_ action: ShortcutAction, _ isDown: Bool) -> Void
+
+    init(onChange: @escaping (_ action: ShortcutAction, _ isDown: Bool) -> Void) {
         self.onChange = onChange
         var events = [
             EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
@@ -17,24 +21,59 @@ final class GlobalShortcut {
         InstallEventHandler(
             GetApplicationEventTarget(),
             { _, event, context in
-                guard let event, let context else { return OSStatus(eventNotHandledErr) }
+                var id = EventHotKeyID()
+                guard let event, let context,
+                    GetEventParameter(
+                        event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+                        MemoryLayout<EventHotKeyID>.size, nil, &id
+                    ) == noErr,
+                    let action = ShortcutAction(rawValue: id.id)
+                else { return OSStatus(eventNotHandledErr) }
                 let isDown = GetEventKind(event) == UInt32(kEventHotKeyPressed)
-                let shortcut = Unmanaged<GlobalShortcut>.fromOpaque(context).takeUnretainedValue()
-                MainActor.assumeIsolated { shortcut.onChange(isDown) }
+                let shortcuts = Unmanaged<GlobalShortcuts>.fromOpaque(context).takeUnretainedValue()
+                MainActor.assumeIsolated { shortcuts.onChange(action, isDown) }
                 return noErr
             },
             events.count, &events, Unmanaged.passUnretained(self).toOpaque(), &handler
         )
     }
 
-    /// Returns `false` when another app owns the shortcut.
-    func register(_ shortcut: Preferences.Shortcut) -> Bool {
-        if let hotKey { UnregisterEventHotKey(hotKey) }
-        hotKey = nil
-        let id = EventHotKeyID(signature: 0x5352_4541, id: 1)
-        return RegisterEventHotKey(
-            UInt32(kVK_Space), UInt32(shortcut.modifiers), id, GetApplicationEventTarget(), 0, &hotKey
-        ) == noErr
+    /// Returns `false` when macOS refuses the shortcut.
+    func register(_ shortcut: Shortcut, for action: ShortcutAction) -> Bool {
+        guard let hotKey = Self.hotKey(shortcut, id: action.rawValue) else { return false }
+        hotKeys.append(hotKey)
+        return true
+    }
+
+    func unregisterAll() {
+        for hotKey in hotKeys { UnregisterEventHotKey(hotKey) }
+        hotKeys = []
+    }
+
+    /// Only finds apps that claim the shortcut for themselves. macOS does not report the others.
+    static func isClaimed(_ shortcut: Shortcut) -> Bool {
+        guard let hotKey = hotKey(shortcut, id: 0, options: kEventHotKeyExclusive) else { return true }
+        UnregisterEventHotKey(hotKey)
+        return false
+    }
+
+    private static func hotKey(_ shortcut: Shortcut, id: UInt32, options: Int = kEventHotKeyNoOptions) -> EventHotKeyRef? {
+        var hotKey: EventHotKeyRef?
+        let status = RegisterEventHotKey(
+            UInt32(shortcut.code), UInt32(shortcut.modifiers), EventHotKeyID(signature: 0x5352_4541, id: id),
+            GetApplicationEventTarget(), OptionBits(options), &hotKey
+        )
+        return status == noErr ? hotKey : nil
+    }
+}
+
+extension Shortcut {
+    init(_ event: NSEvent) {
+        let flags: [(NSEvent.ModifierFlags, Int)] = [
+            (.control, controlKey), (.option, optionKey), (.shift, shiftKey), (.command, cmdKey),
+        ]
+        let modifiers = flags.reduce(0) { event.modifierFlags.contains($1.0) ? $0 | $1.1 : $0 }
+        self.init(code: Int(event.keyCode), modifiers: modifiers)
     }
 }
 

@@ -18,7 +18,7 @@ scripts/build.sh --install    # baut, signiert, legt die App nach /Applications 
 
 1. **Einstellungen → Freigaben:** Bedienungshilfen und Bildschirmaufnahme erlauben, danach SkY-REA neu starten.
 2. **Einstellungen → Modell:** Anbieter wählen, API-Key einfügen, „Laden“ klicken, Modell anklicken.
-3. **⌥ Leertaste** drücken und einen Auftrag schreiben, zum Beispiel: „Öffne Notizen und lege eine Einkaufsliste mit Milch und Brot an.“
+3. **⌃⌥ Leertaste** drücken und einen Auftrag schreiben, zum Beispiel: „Öffne Notizen und lege eine Einkaufsliste mit Milch und Brot an.“
 
 ## Dokumentation
 

@@ -43,6 +43,8 @@ Nicht direkt `swift build` oder `swift test` verwenden. Ohne Xcode fehlen dem SD
 - **Synthetische Eingaben tragen `Input.marker`.** Ohne Marker würde ein Escape des Agenten den Stopp auslösen.
 - **Bilder höchstens 1568 px und 1568 Kacheln.** Größere verkleinert der Anbieter, dann stimmen Klick-Koordinaten nicht mehr.
 - **`fastResults` nicht einschalten.** Es verschluckt deutsche Wörter.
+- **Neue Einstellung in `Preferences`:** auch in `init(from:)` mit Standardwert lesen, sonst geht sie beim nächsten Start verloren.
+- **Ein Gespräch muss immer enden können:** Fehler, Stopp, Modellwechsel und Stille setzen `isConversing` zurück, damit das Mikrofon nicht offen bleibt.
 - **MCP ist standardmäßig aus**, und der Socket nimmt nur Prozesse mit derselben Signatur an. Hardened Runtime bleibt an, sonst könnten andere Programme Code einschleusen und die Freigaben mitbenutzen.
 - **API-Keys nur im Schlüsselbund**, nie in Einstellungen, Logs oder Fehlermeldungen. Versand nur über https oder an diesen Mac.
 - **Fehlertexte doppelt:** `text` ist für das Modell (Englisch), `notice` für den Nutzer (Deutsch).

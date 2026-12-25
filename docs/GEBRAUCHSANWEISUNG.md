@@ -33,6 +33,7 @@ Das baut die App, legt sie nach `/Applications` und startet sie. SkY-REA hat kei
 |---|---|
 | Öffnen | Zeigt das Fenster |
 | Neue Unterhaltung | Verwirft den Verlauf und beginnt neu |
+| Gespräch starten / beenden | Schaltet das Sprachgespräch ein und aus |
 | Anhalten | Stoppt alles, wie zweimal Escape |
 | Einstellungen … | Modell, Bedienung, MCP, Freigaben |
 | SkY-REA beenden | Schließt die App |
@@ -81,7 +82,7 @@ Ein Abo von ChatGPT oder Claude ersetzt den API-Key nicht. Die Nutzung über den
 
 ## 4. Das Fenster
 
-**⌥ Leertaste** kurz drücken öffnet das Fenster, noch einmal schließt es. Escape schließt es auch. Du kannst es mit der Maus verschieben.
+**⌃⌥ Leertaste** kurz drücken öffnet das Fenster, noch einmal schließt es. Escape schließt es auch. Du kannst es mit der Maus verschieben.
 
 | Element | Bedeutung |
 |---|---|
@@ -116,14 +117,25 @@ Auftrag eintippen und Return drücken.
 
 ## 6. Mit Sprache steuern
 
-**Halten:** ⌥ Leertaste gedrückt halten, bei „Ich höre zu …“ sprechen, loslassen. Der Auftrag startet sofort.
+**Halten:** ⌃⌥ Leertaste gedrückt halten, bei „Ich höre zu …“ sprechen, loslassen. Der Auftrag startet sofort.
 
 **Klicken:** Auf das Mikrofon klicken und sprechen. Nach knapp zwei Sekunden Stille geht der Auftrag los. Sagst du nichts, endet die Aufnahme nach acht Sekunden.
+
+**Gespräch:** Den Kurzbefehl für das Gespräch einmal drücken und sprechen. SkY-REA erledigt den Auftrag, antwortet und hört danach wieder zu. Noch einmal drücken schaltet es aus, was du gerade gesagt hast, wird noch ausgeführt. Die Tasten legst du unter **Einstellungen → Bedienung** fest. Ohne Kurzbefehl geht es über die Menüleiste mit „Gespräch starten“.
+
+Das Gespräch endet auch von selbst: nach zwei Minuten Stille, bei einem Fehler oder mit zweimal Escape. Solange es zuhört, gilt alles Gesprochene als Auftrag, auch der Fernseher im Hintergrund.
 
 **Abbrechen:** Zweimal Escape. Es wird nichts abgeschickt.
 
 - **Sprache:** Deutsch oder Englisch, umstellbar unter „Bedienung“. Die Erkennung läuft auf deinem Mac. Fehlt das Sprachmodell, lädt macOS es beim ersten Mal.
 - **Vorlesen:** Hast du gesprochen, liest SkY-REA die Antwort vor. Getippte Aufträge beantwortet es stumm. Ein neuer Auftrag oder zweimal Escape beendet das Vorlesen.
+
+### Kurzbefehle ändern
+
+1. **Einstellungen → Bedienung** öffnen und auf das Feld klicken. Dort steht dann „Tasten drücken …“.
+2. Die gewünschten Tasten zusammen drücken. Sie gelten sofort.
+
+Escape bricht ab. Buchstaben und Ziffern brauchen zwei Zusatztasten, zum Beispiel ⌃⌥K. F-Tasten gehen auch allein.
 
 ## 7. Anhalten
 
@@ -213,7 +225,8 @@ SkY-REA muss nicht laufen, das andere Programm startet es bei Bedarf.
 | | Server | Adresse des lokalen Servers | Ollama |
 | | Modell | Name des Modells, auch frei eintippbar | leer |
 | | Modell kann Screenshots lesen | Schickt Bilder mit | an |
-| Bedienung | Kurzbefehl | ⌥, ⌃, ⌃⌥ oder ⇧⌘ mit Leertaste | ⌥ Leertaste |
+| Bedienung | Kurzbefehl „Fenster“ | Kurz drücken öffnet das Fenster, halten nimmt Sprache auf | ⌃⌥ Leertaste |
+| | Kurzbefehl „Gespräch“ | Schaltet das Sprachgespräch ein und aus | leer |
 | | Gesprochene Sprache | Deutsch oder Englisch | Deutsch |
 | | Antwort vorlesen, wenn ich gesprochen habe | Sprachausgabe | an |
 | | Terminal-Apps steuern | Hebt die Sperre für Terminals auf | aus |
@@ -251,7 +264,8 @@ SkY-REA muss nicht laufen, das andere Programm startet es bei Bedarf.
 
 | Problem | Lösung |
 |---|---|
-| ⌥ Leertaste tut nichts oder „wird schon von einer anderen App benutzt“ | Unter „Bedienung“ einen anderen Kurzbefehl wählen |
+| Der Kurzbefehl tut nichts oder öffnet eine andere App | Unter „Bedienung“ andere Tasten festlegen. macOS meldet nicht immer, wenn eine andere App dieselben benutzt |
+| Beim Festlegen kommen keine Tasten an | Eine andere App fängt sie ab, andere Tasten nehmen |
 | Auftrag startet nicht, Freigaben öffnen sich | Bedienungshilfen erlauben |
 | Freigabe ist gesetzt, wird aber nicht erkannt | In den Systemeinstellungen SkY-REA aus der Liste entfernen, neu hinzufügen, App neu starten |
 | „Ohne die Freigabe ‚Bildschirmaufnahme‘ …“ | Freigabe erteilen, SkY-REA neu starten |
