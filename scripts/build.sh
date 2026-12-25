@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds dist/SkY-REA.app and signs it with the first code signing identity of this Mac.
+# Builds dist/MacActivi.app and signs it with the first code signing identity of this Mac.
 # With --install the app moves to /Applications and starts.
 # With --selftest FOLDER it goes there and contains the checks for scripts/selftest.sh.
 set -euo pipefail
@@ -9,10 +9,10 @@ cd "${0:A:h}/.."
 if [[ -z "${SDKROOT:-}" && ! -d /Applications/Xcode.app ]]; then
     export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
 fi
-app=dist/SkY-REA.app
-flags=(-c release --product SkyREA)
+app=dist/MacActivi.app
+flags=(-c release --product MacActivi)
 if [[ "${1:-}" == "--selftest" ]]; then
-    app=$2/SkY-REA.app
+    app=$2/MacActivi.app
     flags+=(--scratch-path .build/selftest -Xswiftc -DSELFTEST)
 fi
 swift build $flags
@@ -20,24 +20,24 @@ swift build $flags
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
 mkdir -p "$staging/Contents/MacOS"
-cp "$(swift build $flags --show-bin-path)/SkyREA" "$staging/Contents/MacOS/SkyREA"
+cp "$(swift build $flags --show-bin-path)/MacActivi" "$staging/Contents/MacOS/MacActivi"
 
 cat > "$staging/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleIdentifier</key><string>local.skyrea.app</string>
-    <key>CFBundleName</key><string>SkY-REA</string>
-    <key>CFBundleExecutable</key><string>SkyREA</string>
+    <key>CFBundleIdentifier</key><string>io.activi.macactivi</string>
+    <key>CFBundleName</key><string>MacActivi</string>
+    <key>CFBundleExecutable</key><string>MacActivi</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.0.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>1.1.0</string>
+    <key>CFBundleVersion</key><string>2</string>
     <key>CFBundleDevelopmentRegion</key><string>de</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
-    <key>NSMicrophoneUsageDescription</key><string>SkY-REA hört zu, wenn du den Kurzbefehl hältst, auf das Mikrofon klickst oder ein Gespräch einschaltest. Die Erkennung läuft auf diesem Mac.</string>
-    <key>NSSpeechRecognitionUsageDescription</key><string>SkY-REA wandelt gesprochene Aufträge auf diesem Mac in Text um.</string>
+    <key>NSMicrophoneUsageDescription</key><string>MacActivi hört zu, wenn du den Kurzbefehl hältst, auf das Mikrofon klickst oder ein Gespräch einschaltest. Die Erkennung läuft auf diesem Mac.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>MacActivi wandelt gesprochene Aufträge auf diesem Mac in Text um.</string>
     <key>NSAppTransportSecurity</key>
     <dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict>
@@ -67,12 +67,12 @@ codesign --force --options runtime --entitlements "$staging/entitlements.plist" 
 codesign --verify --strict "$app"
 
 if [[ "${1:-}" == "--install" ]]; then
-    target=/Applications/SkY-REA.app
-    if [[ -e "$target" ]] && [[ "$(defaults read "$target/Contents/Info" CFBundleIdentifier)" != local.skyrea.app ]]; then
+    target=/Applications/MacActivi.app
+    if [[ -e "$target" ]] && [[ "$(defaults read "$target/Contents/Info" CFBundleIdentifier)" != io.activi.macactivi ]]; then
         echo "$target gehört zu einer anderen App. Nichts geändert." >&2
         exit 1
     fi
-    pkill -x SkyREA || true
+    pkill -x MacActivi || true
     rm -rf "$target"
     # Moved, not copied: with two copies macOS could start the older one.
     mv "$app" "$target"

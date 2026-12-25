@@ -1,6 +1,6 @@
-# SkY-REA
+# MacActivi
 
-Menüleisten-App für den Mac: Du schreibst oder sagst, was zu tun ist, und ein Modell deiner Wahl bedient die Apps. Andere KI-Programme können SkY-REA über MCP mitbenutzen. Nur für die Eigennutzung.
+Menüleisten-App für den Mac: Du schreibst oder sagst, was zu tun ist, und ein Modell deiner Wahl bedient die Apps. Andere KI-Programme können MacActivi über MCP mitbenutzen. Nur für die Eigennutzung.
 
 - **Freie Modellwahl:** Anthropic, OpenAI, Google Gemini, OpenRouter oder lokal mit Ollama und LM Studio
 - **Selbsttest:** Jedes neue Modell wird mit gemalten Bildern getestet und kalibriert, damit Klicks sitzen
@@ -17,7 +17,7 @@ Voraussetzungen: macOS 26 oder neuer, Command Line Tools mit dem SDK 26.5.
 scripts/build.sh --install    # baut, signiert, legt die App nach /Applications und startet sie
 ```
 
-1. **Einstellungen → Freigaben:** Bedienungshilfen und Bildschirmaufnahme erlauben, danach SkY-REA neu starten.
+1. **Einstellungen → Freigaben:** Bedienungshilfen und Bildschirmaufnahme erlauben, danach MacActivi neu starten.
 2. **Einstellungen → Modell:** Anbieter wählen, API-Key einfügen, „Laden“ klicken, Modell anklicken.
 3. **⌃⌥ Leertaste** drücken und einen Auftrag schreiben, zum Beispiel: „Öffne Notizen und lege eine Einkaufsliste mit Milch und Brot an.“
 
@@ -31,10 +31,10 @@ scripts/build.sh --install    # baut, signiert, legt die App nach /Applications 
 
 ## Plugin und Skills
 
-`plugins/sky-rea` enthält den MCP-Server und zwei Skills: `sky-rea-bedienen` (Apps steuern) und `sky-rea-einrichten` (Verbindung und Störungen). Für Claude Code:
+`plugins/macactivi` enthält den MCP-Server und zwei Skills: `macactivi-bedienen` (Apps steuern) und `macactivi-einrichten` (Verbindung und Störungen). Für Claude Code:
 
 ```sh
-claude plugin install sky-rea --marketplace dsactivi-2/Sky-REA
+claude plugin install macactivi --marketplace dsactivi-2/MacActivi
 ```
 
 Alle anderen Programme stehen unter [Verbinden](docs/VERBINDEN.md).
@@ -42,7 +42,7 @@ Alle anderen Programme stehen unter [Verbinden](docs/VERBINDEN.md).
 ## Entwickeln
 
 ```sh
-scripts/build.sh          # baut dist/SkY-REA.app
+scripts/build.sh          # baut dist/MacActivi.app
 scripts/test.sh           # Tests ohne Netz
 scripts/selftest.sh       # prüft Bedienung, Sperrliste und Notausstopp am echten Bildschirm
 scripts/test.sh --live    # zusätzlich Spracherkennung und ein Lauf mit Ollama (gemma4:31b-cloud)

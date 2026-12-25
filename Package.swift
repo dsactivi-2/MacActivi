@@ -2,15 +2,15 @@
 import PackageDescription
 
 let package = Package(
-    name: "SkyREA",
+    name: "MacActivi",
     platforms: [.macOS(.v26)],
     targets: [
-        .target(name: "SkyREACore"),
+        .target(name: "MacActiviCore"),
         .executableTarget(
-            name: "SkyREA",
-            dependencies: ["SkyREACore"],
+            name: "MacActivi",
+            dependencies: ["MacActiviCore"],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
-        .testTarget(name: "SkyREACoreTests", dependencies: ["SkyREACore", "SkyREA"]),
+        .testTarget(name: "MacActiviCoreTests", dependencies: ["MacActiviCore", "MacActivi"]),
     ]
 )

@@ -14,6 +14,6 @@ if [[ "${1:-}" == "--live" ]]; then
     folder=$(mktemp -d)
     trap 'rm -rf "$folder"' EXIT
     say -v Anna -o "$folder/de.aiff" "Öffne die App Notizen und schreibe eine Einkaufsliste mit Milch und Brot."
-    export SKYREA_AUDIO="$folder/de.aiff" SKYREA_OLLAMA_MODEL="${2:-gemma4:31b-cloud}"
+    export MACACTIVI_AUDIO="$folder/de.aiff" MACACTIVI_OLLAMA_MODEL="${2:-gemma4:31b-cloud}"
 fi
 swift test --scratch-path .build/tests $flags

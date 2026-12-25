@@ -1,10 +1,10 @@
 import AppKit
 
 // Target of scripts/selftest.sh. It writes everything that happens to it into a file next to itself,
-// so the check does not have to believe what SkY-REA reports.
+// so the check does not have to believe what MacActivi reports.
 // Copies whose bundle ID is on the block list show a magenta window on top of the canvas of the first one.
 
-let isBlocked = Bundle.main.bundleIdentifier != "local.skyrea.testapp"
+let isBlocked = Bundle.main.bundleIdentifier != "io.activi.macactivi.testapp"
 let secret = "Geheimnis-4711"
 
 final class Canvas: NSView {
@@ -114,7 +114,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     @objc private func save() { saved += 1 }
 
     private func write() {
-        // Screen coordinates with the origin at the top left, as SkY-REA uses them.
+        // Screen coordinates with the origin at the top left, as MacActivi uses them.
         func rect(_ frame: NSRect) -> [Double] {
             [frame.minX, NSScreen.screens[0].frame.maxY - frame.maxY, frame.width, frame.height].map { Double($0) }
         }
