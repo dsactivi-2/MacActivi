@@ -9,6 +9,7 @@ struct OverlayView: View {
         VStack(alignment: .leading, spacing: 10) {
             header
             if !model.entries.isEmpty { transcript }
+            if model.isConversing { conversationNote }
             if model.isMCPPaused { pausedNote } else if let step = model.mcpStep { mcpNote(step) }
             input
         }
@@ -61,6 +62,15 @@ struct OverlayView: View {
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxHeight: 340)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var conversationNote: some View {
+        HStack {
+            Label("Gespräch läuft", systemImage: "waveform").foregroundStyle(.secondary)
+            Spacer()
+            Button("Beenden") { model.toggleConversation() }
+        }
+        .font(.callout)
     }
 
     private var pausedNote: some View {

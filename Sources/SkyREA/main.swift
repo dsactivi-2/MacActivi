@@ -12,13 +12,26 @@ if CommandLine.arguments.dropFirst().first == "mcp" {
     })
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+#if SELFTEST
+if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "selftest" {
+    let folder = URL(filePath: CommandLine.arguments[2])
+    NSApplication.shared.setActivationPolicy(.accessory)
+    Task {
+        let report = await SelfTest(folder: folder).run()
+        try? report.write(to: folder.appending(path: "ergebnis.txt"), atomically: true, encoding: .utf8)
+        exit(0)
+    }
+    NSApplication.shared.run()
+}
+#endif
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let mark = PointerMark()
     private var model: AppModel!
     private var overlay: OverlayPanel!
     private var settings: NSWindow?
     private var statusItem: NSStatusItem!
-    private var shortcut: GlobalShortcut!
+    private var shortcuts: GlobalShortcuts!
     private var escape: DoubleEscape!
     private var server: SocketServer!
     private var holding: Task<Void, Never>?
@@ -33,15 +46,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.showOverlay = { [weak self] in self?.overlay.show(focused: false) }
         model.showSettings = { [weak self] in self?.openSettings() }
         model.releaseKeyboard = { [weak self] in self?.overlay.releaseKeyboard() }
-        model.onShortcutChange = { [weak self] in self?.registerShortcut() }
+        model.onShortcutChange = { [weak self] in self?.registerShortcuts() }
 
         NSApp.mainMenu = makeMainMenu()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(systemSymbolName: "cursorarrow.rays", accessibilityDescription: "SkY-REA")
         statusItem.menu = makeStatusMenu()
 
-        shortcut = GlobalShortcut { [weak self] isDown in self?.shortcutChanged(isDown) }
-        registerShortcut()
+        shortcuts = GlobalShortcuts { [weak self] action, isDown in
+            switch action {
+            case .window: self?.windowShortcutChanged(isDown)
+            case .conversation: if isDown { self?.toggleConversation() }
+            case .stop: if isDown { self?.emergencyStop() }
+            }
+        }
+        registerShortcuts()
         escape = DoubleEscape { [weak self] in self?.model.stop() }
 
         let model = model!
@@ -62,16 +81,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    // MARK: - Shortcut
+    // MARK: - Shortcuts
 
-    private func registerShortcut() {
-        if !shortcut.register(model.preferences.shortcut) {
-            show(problem: "\(model.preferences.shortcut.title) wird schon von einer anderen App benutzt. Bitte in den Einstellungen einen anderen Kurzbefehl wählen.")
+    private func registerShortcuts() {
+        shortcuts.unregisterAll()
+        // While the user chooses new keys, the current ones must not trigger anything.
+        guard model.recordingShortcut == nil else { return }
+        for action in ShortcutAction.allCases {
+            guard let shortcut = model.preferences[action], !shortcuts.register(shortcut, for: action) else { continue }
+            show(problem: "\(shortcut.title) lässt sich nicht benutzen. Bitte in den Einstellungen einen anderen Kurzbefehl wählen.")
         }
     }
 
     /// A short press opens the window, holding the keys records speech.
-    private func shortcutChanged(_ isDown: Bool) {
+    private func windowShortcutChanged(_ isDown: Bool) {
         holding?.cancel()
         if isDown {
             holding = Task {
@@ -109,7 +132,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.newConversation()
         overlay.show(focused: true)
     }
-    @objc private func stopAll() { model.stop() }
+    @objc private func toggleConversation() { model.toggleConversation() }
+    @objc private func emergencyStop() { model.emergencyStop() }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleConversation) {
+            item.title = model.isConversing ? "Gespräch beenden" : "Gespräch starten"
+        }
+        return true
+    }
 
     @objc private func openSettings() {
         if settings == nil {
@@ -128,7 +159,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle: "Öffnen", action: #selector(openOverlay), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Neue Unterhaltung", action: #selector(newConversation), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Anhalten", action: #selector(stopAll), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Gespräch starten", action: #selector(toggleConversation), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Notausstopp", action: #selector(emergencyStop), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Einstellungen …", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "SkY-REA beenden", action: #selector(NSApplication.terminate), keyEquivalent: "q")

@@ -19,13 +19,19 @@ final class AppModel {
     private(set) var isWorking = false
     private(set) var listening = Listening.off
     private(set) var heard = ""
+    /// Listens again after every answer until the user turns it off.
+    private(set) var isConversing = false
     /// The user stopped an MCP client. It stays locked out until the user lets it continue.
     private(set) var isMCPPaused = false
     private(set) var mcpStep: String?
     var draft = ""
     var settingsTab = SettingsTab.model
+    /// The user is choosing new keys for this shortcut.
+    var recordingShortcut: ShortcutAction? {
+        didSet { if recordingShortcut != oldValue { onShortcutChange() } }
+    }
 
-    var preferences = Preferences.load() {
+    var preferences: Preferences {
         didSet {
             guard preferences != oldValue else { return }
             preferences.save()
@@ -35,7 +41,7 @@ final class AppModel {
                 let policy = Policy(allowTerminals: preferences.allowsTerminals)
                 Task { await computer.configure(policy: policy) }
             }
-            if preferences.shortcut != oldValue.shortcut { onShortcutChange() }
+            if ShortcutAction.allCases.contains(where: { preferences[$0] != oldValue[$0] }) { onShortcutChange() }
         }
     }
 
@@ -56,9 +62,11 @@ final class AppModel {
     @ObservationIgnored private var silence: Task<Void, Never>?
     @ObservationIgnored private var recording = 0
     @ObservationIgnored private var lastMCPCall = Date.distantPast
+    @ObservationIgnored private var mcpCalls: Set<Task<ToolOutput, Never>> = []
 
-    init(hooks: Computer.Hooks) {
-        computer = Computer(policy: Policy(allowTerminals: Preferences.load().allowsTerminals), hooks: hooks)
+    init(hooks: Computer.Hooks, preferences: Preferences = .load()) {
+        self.preferences = preferences
+        computer = Computer(policy: Policy(allowTerminals: preferences.allowsTerminals), hooks: hooks)
     }
 
     // MARK: - Conversation
@@ -79,12 +87,14 @@ final class AppModel {
         }
         let choice = preferences[preferences.provider]
         guard !choice.model.isEmpty else {
+            isConversing = false
             draft = text
             settingsTab = .model
             showSettings()
             return
         }
         guard AXIsProcessTrusted() else {
+            isConversing = false
             draft = text
             settingsTab = .permissions
             showSettings()
@@ -107,10 +117,17 @@ final class AppModel {
             guard current == run else { return }
             isWorking = false
             work = nil
+            if case .failure = result { isConversing = false }
             switch result {
             case .success(let answer):
                 if !answer.isEmpty { add(.assistant, answer) }
-                if readsAloud { speaker.say(answer, language: preferences.language) }
+                // Do not talk over the user, who may already be speaking again.
+                guard listening == .off else { return }
+                if readsAloud {
+                    speaker.say(answer, language: preferences.language) { self.continueConversation() }
+                } else {
+                    continueConversation()
+                }
             case .failure(is CancellationError):
                 add(.step, "Angehalten")
             case .failure(let error as URLError) where error.code == .cancelled:
@@ -170,6 +187,7 @@ final class AppModel {
         work = nil
         run += 1
         isWorking = false
+        isConversing = false
         agent = nil
     }
 
@@ -180,7 +198,15 @@ final class AppModel {
         work?.cancel()
         if Date().timeIntervalSince(lastMCPCall) < 120 { isMCPPaused = true }
         mcpStep = nil
-        Task { await computer.stop() }
+        for call in mcpCalls { call.cancel() }
+    }
+
+    /// Also keeps MCP clients out until the user lets them continue, and shows that it worked.
+    func emergencyStop() {
+        stop()
+        isMCPPaused = preferences.allowsMCP
+        add(.step, "Notausstopp: Alles ist angehalten")
+        showOverlay()
     }
 
     // MARK: - MCP
@@ -196,7 +222,10 @@ final class AppModel {
         let step = Self.describe(call)
         mcpStep = step
         showOverlay()
-        let output = await computer.execute(call, options: Computer.Options(client: client))
+        let work = Task { await computer.execute(call, options: Computer.Options(client: client)) }
+        mcpCalls.insert(work)
+        let output = await work.value
+        mcpCalls.remove(work)
         lastMCPCall = Date()
         Task {
             try? await Task.sleep(for: .seconds(8))
@@ -211,6 +240,22 @@ final class AppModel {
     }
 
     // MARK: - Voice
+
+    /// Turning it off still sends what the user has just said.
+    func toggleConversation() {
+        if isConversing {
+            isConversing = false
+            speaker.stop()
+            finishListening()
+        } else {
+            isConversing = true
+            startListening(held: false)
+        }
+    }
+
+    private func continueConversation() {
+        if isConversing { startListening(held: false) }
+    }
 
     /// `held`: the user keeps the shortcut pressed and ends the recording by releasing it.
     func startListening(held: Bool) {
@@ -237,10 +282,12 @@ final class AppModel {
                 microphone = try Microphone(transcription)
                 self.transcription = transcription
                 listening = .on
-                if !held { waitForSilence(seconds: 8) }
+                // A forgotten conversation must not keep the microphone on.
+                if !held { waitForSilence(seconds: isConversing ? 120 : 8) }
             } catch {
                 guard recording == current else { return }
                 listening = .off
+                isConversing = false
                 add(.problem, error.localizedDescription)
             }
         }
@@ -272,13 +319,21 @@ final class AppModel {
         Task {
             let text = (try? await transcription.finish()) ?? heard
             guard recording == current else { return }
+            let isSilent = heard.isEmpty && text.isEmpty
             listening = .off
             heard = ""
+            if isConversing, isSilent {
+                isConversing = false
+                add(.step, "Gespräch beendet, weil nichts zu hören war")
+                return
+            }
             send(text, spoken: true)
+            if !isWorking { continueConversation() }
         }
     }
 
     func cancelListening() {
+        isConversing = false
         guard listening != .off else { return }
         recording += 1
         silence?.cancel()
@@ -319,20 +374,38 @@ extension Result where Failure == any Error {
 }
 
 /// Reads answers aloud with a voice of this Mac.
-final class Speaker {
+@MainActor final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     private let synthesizer = AVSpeechSynthesizer()
+    private var current: (utterance: ObjectIdentifier, onEnd: () -> Void)?
 
-    func say(_ text: String, language: String) {
+    override init() {
+        super.init()
+        synthesizer.delegate = self
+    }
+
+    /// `onEnd` is not called when `stop` cuts the text short.
+    func say(_ text: String, language: String, onEnd: @escaping () -> Void) {
         let plain = text.replacing(/[*_`#]/, with: "")
-        guard !plain.isEmpty else { return }
+        guard !plain.isEmpty else { return onEnd() }
         let utterance = AVSpeechUtterance(string: plain)
         let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == language }
         let best = voices.max { $0.quality.rawValue < $1.quality.rawValue }
         utterance.voice = best.flatMap { $0.quality == .default ? nil : $0 } ?? AVSpeechSynthesisVoice(language: language)
+        current = (ObjectIdentifier(utterance), onEnd)
         synthesizer.speak(utterance)
     }
 
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        let id = ObjectIdentifier(utterance)
+        Task { @MainActor in
+            guard let current, current.utterance == id else { return }
+            self.current = nil
+            current.onEnd()
+        }
+    }
+
     func stop() {
+        current = nil
         synthesizer.stopSpeaking(at: .immediate)
     }
 }

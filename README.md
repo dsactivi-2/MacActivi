@@ -5,7 +5,7 @@ Menüleisten-App für den Mac: Du schreibst oder sagst, was zu tun ist, und ein 
 - **Freie Modellwahl:** Anthropic, OpenAI, Google Gemini, OpenRouter oder lokal mit Ollama und LM Studio
 - **Text, Sprache oder MCP:** Fenster per Kurzbefehl, lokale Spracherkennung, MCP-Server für Claude, ChatGPT, Hermes und andere
 - **Hintergrundbedienung:** Klicks auf Elemente, Text und Menüs gehen meist, ohne dass die App nach vorn kommt
-- **Sofort-Stopp:** zweimal Escape hält alles an
+- **Notausstopp:** eine Taste (⌃⌥ Escape) oder zweimal Escape hält alles an
 - **Feste Sperrliste:** Passwort-Manager, Passwortfelder und Sicherheitsdialoge bleiben tabu
 
 ## Schnellstart
@@ -18,7 +18,7 @@ scripts/build.sh --install    # baut, signiert, legt die App nach /Applications 
 
 1. **Einstellungen → Freigaben:** Bedienungshilfen und Bildschirmaufnahme erlauben, danach SkY-REA neu starten.
 2. **Einstellungen → Modell:** Anbieter wählen, API-Key einfügen, „Laden“ klicken, Modell anklicken.
-3. **⌥ Leertaste** drücken und einen Auftrag schreiben, zum Beispiel: „Öffne Notizen und lege eine Einkaufsliste mit Milch und Brot an.“
+3. **⌃⌥ Leertaste** drücken und einen Auftrag schreiben, zum Beispiel: „Öffne Notizen und lege eine Einkaufsliste mit Milch und Brot an.“
 
 ## Dokumentation
 
@@ -43,6 +43,7 @@ Alle anderen Programme stehen unter [Verbinden](docs/VERBINDEN.md).
 ```sh
 scripts/build.sh          # baut dist/SkY-REA.app
 scripts/test.sh           # Tests ohne Netz
+scripts/selftest.sh       # prüft Bedienung, Sperrliste und Notausstopp am echten Bildschirm
 scripts/test.sh --live    # zusätzlich Spracherkennung und ein Lauf mit Ollama (qwen2.5:7b-instruct)
 ```
 

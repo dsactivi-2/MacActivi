@@ -11,6 +11,6 @@ let package = Package(
             dependencies: ["SkyREACore"],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
-        .testTarget(name: "SkyREACoreTests", dependencies: ["SkyREACore"]),
+        .testTarget(name: "SkyREACoreTests", dependencies: ["SkyREACore", "SkyREA"]),
     ]
 )

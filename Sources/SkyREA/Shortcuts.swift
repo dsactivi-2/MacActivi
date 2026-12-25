@@ -2,13 +2,17 @@ import AppKit
 import Carbon.HIToolbox
 import SkyREACore
 
-/// Global shortcut that reports both pressing and releasing.
-final class GlobalShortcut {
-    private var hotKey: EventHotKeyRef?
-    private var handler: EventHandlerRef?
-    private let onChange: (_ isDown: Bool) -> Void
+enum ShortcutAction: UInt32, CaseIterable {
+    case window = 1, conversation, stop
+}
 
-    init(onChange: @escaping (_ isDown: Bool) -> Void) {
+/// Global shortcuts that report both pressing and releasing.
+final class GlobalShortcuts {
+    private var hotKeys: [ShortcutAction: EventHotKeyRef] = [:]
+    private var handler: EventHandlerRef?
+    private let onChange: (_ action: ShortcutAction, _ isDown: Bool) -> Void
+
+    init(onChange: @escaping (_ action: ShortcutAction, _ isDown: Bool) -> Void) {
         self.onChange = onChange
         var events = [
             EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
@@ -17,24 +21,67 @@ final class GlobalShortcut {
         InstallEventHandler(
             GetApplicationEventTarget(),
             { _, event, context in
-                guard let event, let context else { return OSStatus(eventNotHandledErr) }
+                var id = EventHotKeyID()
+                guard let event, let context,
+                    GetEventParameter(
+                        event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+                        MemoryLayout<EventHotKeyID>.size, nil, &id
+                    ) == noErr,
+                    let action = ShortcutAction(rawValue: id.id)
+                else { return OSStatus(eventNotHandledErr) }
                 let isDown = GetEventKind(event) == UInt32(kEventHotKeyPressed)
-                let shortcut = Unmanaged<GlobalShortcut>.fromOpaque(context).takeUnretainedValue()
-                MainActor.assumeIsolated { shortcut.onChange(isDown) }
+                let shortcuts = Unmanaged<GlobalShortcuts>.fromOpaque(context).takeUnretainedValue()
+                MainActor.assumeIsolated { shortcuts.onChange(action, isDown) }
                 return noErr
             },
             events.count, &events, Unmanaged.passUnretained(self).toOpaque(), &handler
         )
     }
 
-    /// Returns `false` when another app owns the shortcut.
-    func register(_ shortcut: Preferences.Shortcut) -> Bool {
+    // The handler holds an unretained reference to this object.
+    isolated deinit {
+        unregisterAll()
+        if let handler { RemoveEventHandler(handler) }
+    }
+
+    /// Replaces the previous shortcut of this action. Returns `false` when macOS refuses the new one.
+    func register(_ shortcut: Shortcut, for action: ShortcutAction) -> Bool {
+        if let old = hotKeys.removeValue(forKey: action) { UnregisterEventHotKey(old) }
+        hotKeys[action] = Self.add(shortcut, id: action.rawValue).hotKey
+        return hotKeys[action] != nil
+    }
+
+    func unregisterAll() {
+        for hotKey in hotKeys.values { UnregisterEventHotKey(hotKey) }
+        hotKeys = [:]
+    }
+
+    /// Only finds apps that claim the shortcut for themselves. macOS does not report the others.
+    static func isClaimed(_ shortcut: Shortcut) -> Bool {
+        let (hotKey, status) = add(shortcut, id: 0, options: kEventHotKeyExclusive)
         if let hotKey { UnregisterEventHotKey(hotKey) }
-        hotKey = nil
-        let id = EventHotKeyID(signature: 0x5352_4541, id: 1)
-        return RegisterEventHotKey(
-            UInt32(kVK_Space), UInt32(shortcut.modifiers), id, GetApplicationEventTarget(), 0, &hotKey
-        ) == noErr
+        return status == OSStatus(eventHotKeyExistsErr)
+    }
+
+    private static func add(
+        _ shortcut: Shortcut, id: UInt32, options: Int = kEventHotKeyNoOptions
+    ) -> (hotKey: EventHotKeyRef?, status: OSStatus) {
+        var hotKey: EventHotKeyRef?
+        let status = RegisterEventHotKey(
+            UInt32(shortcut.code), UInt32(shortcut.modifiers), EventHotKeyID(signature: 0x5352_4541, id: id),
+            GetApplicationEventTarget(), OptionBits(options), &hotKey
+        )
+        return (status == noErr ? hotKey : nil, status)
+    }
+}
+
+extension Shortcut {
+    init(_ event: NSEvent) {
+        let flags: [(NSEvent.ModifierFlags, Int)] = [
+            (.control, controlKey), (.option, optionKey), (.shift, shiftKey), (.command, cmdKey),
+        ]
+        let modifiers = flags.reduce(0) { event.modifierFlags.contains($1.0) ? $0 | $1.1 : $0 }
+        self.init(code: Int(event.keyCode), modifiers: modifiers)
     }
 }
 
@@ -52,6 +99,10 @@ final class DoubleEscape {
             return event
         }
         monitors = [global, local].compactMap(\.self)
+    }
+
+    isolated deinit {
+        for monitor in monitors { NSEvent.removeMonitor(monitor) }
     }
 
     private func check(_ event: NSEvent) {

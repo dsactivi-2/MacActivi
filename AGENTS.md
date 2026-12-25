@@ -9,6 +9,7 @@ scripts/build.sh             # Release-Build, signiert, dist/SkY-REA.app
 scripts/build.sh --install   # ersetzt zusätzlich /Applications/SkY-REA.app und startet sie: nur nach Freigabe
 scripts/test.sh              # Pflicht vor jedem Commit
 scripts/test.sh --live       # Spracherkennung und Lauf mit lokalem Ollama
+scripts/selftest.sh          # Tools, Sperrliste, Passwortfelder, Notausstopp am echten Bildschirm
 claude plugin validate --strict plugins/sky-rea
 hermes plugins validate plugins/sky-rea
 ```
@@ -40,16 +41,19 @@ Nicht direkt `swift build` oder `swift test` verwenden. Ohne Xcode fehlen dem SD
 - **Verlauf nur anhängen:** Antworten der Modelle unverändert zurücksenden, auch unbekannte Felder (Thinking-Signaturen, `reasoning_details`, `extra_content`). Sonst gibt es Fehler oder der Denkverlauf geht verloren. Ausnahmen sind `ImageLimit` und der kompakte Modus für lokale Modelle.
 - **Jeder Tool-Aufruf braucht ein Ergebnis**, auch nach einem Stopp.
 - **Lokale Modelle bekommen immer den vollen Zustand**, weil ihre älteren Zustände gekürzt werden.
+- **Nach einem Stopp darf nichts mehr ankommen:** vor jeder verändernden Aktion `Task.checkCancellation()`, denn `try?` beim Warten verschluckt den Abbruch.
 - **Synthetische Eingaben tragen `Input.marker`.** Ohne Marker würde ein Escape des Agenten den Stopp auslösen.
 - **Bilder höchstens 1568 px und 1568 Kacheln.** Größere verkleinert der Anbieter, dann stimmen Klick-Koordinaten nicht mehr.
 - **`fastResults` nicht einschalten.** Es verschluckt deutsche Wörter.
+- **Neue Einstellung in `Preferences`:** auch in `init(from:)` mit Standardwert lesen, sonst geht sie beim nächsten Start verloren.
+- **Ein Gespräch muss immer enden können:** Fehler, Stopp, Modellwechsel und Stille setzen `isConversing` zurück, damit das Mikrofon nicht offen bleibt.
 - **MCP ist standardmäßig aus**, und der Socket nimmt nur Prozesse mit derselben Signatur an. Hardened Runtime bleibt an, sonst könnten andere Programme Code einschleusen und die Freigaben mitbenutzen.
 - **API-Keys nur im Schlüsselbund**, nie in Einstellungen, Logs oder Fehlermeldungen. Versand nur über https oder an diesen Mac.
 - **Fehlertexte doppelt:** `text` ist für das Modell (Englisch), `notice` für den Nutzer (Deutsch).
 
 ## Änderungen
 
-- **Tool geändert:** `Tools.swift`, `Computer.perform`, `AppModel.describe`, Tests, Skill `sky-rea-bedienen` und Gebrauchsanweisung zusammen anpassen.
+- **Tool geändert:** `Tools.swift`, `Computer.perform`, `AppModel.describe`, Tests, `SelfTest.swift`, Skill `sky-rea-bedienen` und Gebrauchsanweisung zusammen anpassen.
 - **Fehlermeldung oder Einstellung umbenannt:** Tabellen in beiden Skills und in der Gebrauchsanweisung nachziehen.
 - **Neue Version:** in `scripts/build.sh`, `MCPServer.swift`, `plugins/sky-rea/plugin.json` und `plugins/sky-rea/.claude-plugin/plugin.json` gleich setzen.
 - **Plugin:** `plugin.json` und `mcp.json` folgen Agent Plugins **1.0.0**. Codex und Hermes lehnen andere Schema-Versionen ab.
@@ -58,7 +62,8 @@ Nicht direkt `swift build` oder `swift test` verwenden. Ohne Xcode fehlen dem SD
 
 ## Testen an echten Apps
 
-- Tests in `Tests/` bedienen keine echten Apps. Dabei soll es bleiben.
+- `scripts/test.sh` bedient keine Apps. Dabei soll es bleiben.
+- `scripts/selftest.sh` bedient nur seine eigenen Test-Apps, braucht aber Bildschirm und Freigaben. Pflicht nach Änderungen an `Computer`, `TreeReader`, `Input`, `Policy` oder am Stopp. Es holt Fenster nach vorn: vorher ankündigen. „UNGÜLTIG“ heißt, dass etwas fehlschlug, während jemand tippte oder klickte, oder dass jemand Escape drückte. Dann wiederholen.
 - Läufe mit echten Apps nur nach Freigabe, in einem neuen leeren Dokument, ohne zu sichern. Danach aufräumen.
 - macOS-Freigaben erteilt nur der Nutzer. Nicht per Skript oder Steuerungstool setzen.
 
