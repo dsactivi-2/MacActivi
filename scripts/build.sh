@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Builds dist/MacActivi.app and signs it with the first code signing identity of this Mac.
 # With --install the app moves to /Applications and starts.
+# With --to FOLDER it goes there, for scripts/dmg.sh.
 # With --selftest FOLDER it goes there and contains the checks for scripts/selftest.sh.
 set -euo pipefail
 cd "${0:A:h}/.."
@@ -11,8 +12,10 @@ if [[ -z "${SDKROOT:-}" && ! -d /Applications/Xcode.app ]]; then
 fi
 app=dist/MacActivi.app
 flags=(-c release --product MacActivi)
-if [[ "${1:-}" == "--selftest" ]]; then
+if [[ "${1:-}" == "--to" || "${1:-}" == "--selftest" ]]; then
     app=$2/MacActivi.app
+fi
+if [[ "${1:-}" == "--selftest" ]]; then
     flags+=(--scratch-path .build/selftest -Xswiftc -DSELFTEST)
 fi
 swift build $flags
