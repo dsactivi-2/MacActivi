@@ -49,7 +49,7 @@ enum Screenshot {
         return (Shot(frame: window.frame, width: image.width, height: image.height), jpeg)
     }
 
-    private static func encode(_ image: CGImage) -> Data? {
+    static func encode(_ image: CGImage) -> Data? {
         let data = NSMutableData()
         guard
             let target = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)

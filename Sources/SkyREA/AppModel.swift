@@ -24,6 +24,9 @@ final class AppModel {
     /// The user stopped an MCP client. It stays locked out until the user lets it continue.
     private(set) var isMCPPaused = false
     private(set) var mcpStep: String?
+    /// Answered pictures while the chosen model is being tested.
+    private(set) var testedPictures: Int?
+    private(set) var testProblem: String?
     var draft = ""
     var settingsTab = SettingsTab.model
     /// The user is choosing new keys for this shortcut.
@@ -36,7 +39,10 @@ final class AppModel {
             guard preferences != oldValue else { return }
             preferences.save()
             let old = oldValue[oldValue.provider]
-            if preferences.provider != oldValue.provider || preferences[preferences.provider] != old { resetAgent() }
+            if preferences.provider != oldValue.provider || preferences[preferences.provider] != old {
+                resetAgent()
+                testNewModel()
+            }
             if preferences.allowsTerminals != oldValue.allowsTerminals {
                 let policy = Policy(allowTerminals: preferences.allowsTerminals)
                 Task { await computer.configure(policy: policy) }
@@ -54,6 +60,10 @@ final class AppModel {
     private let computer: Computer
     private let speaker = Speaker()
     @ObservationIgnored private var agent: Agent?
+    /// Remarks for a task that still waits for the test of the model.
+    @ObservationIgnored private var remarks: [String] = []
+    @ObservationIgnored private var test: Task<Void, any Error>?
+    @ObservationIgnored private var testDelay: Task<Void, Never>?
     @ObservationIgnored private var work: Task<Void, Never>?
     /// Counts tasks, so that a stopped one cannot write into the next.
     @ObservationIgnored private var run = 0
@@ -80,9 +90,9 @@ final class AppModel {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         speaker.stop()
-        if isWorking, let agent {
+        if isWorking {
             add(.user, text)
-            Task { await agent.steer(text) }
+            if let agent { Task { await agent.steer(text) } } else { remarks.append(text) }
             return
         }
         let choice = preferences[preferences.provider]
@@ -107,13 +117,19 @@ final class AppModel {
         releaseKeyboard()
         isWorking = true
 
-        let agent = agent ?? makeAgent(choice)
-        self.agent = agent
+        remarks = []
         let readsAloud = spoken && preferences.readsAloud
         run += 1
         let current = run
         work = Task {
-            let result = await Result { try await agent.run(text) { event in await self.handle(event, run: current) } }
+            let result = await Result {
+                if agent == nil, preferences.calibration == nil { try await testModel().value }
+                try Task.checkCancellation()
+                let agent = agent ?? makeAgent(choice)
+                self.agent = agent
+                let task = ([text] + remarks).joined(separator: "\n\n")
+                return try await agent.run(task) { event in await self.handle(event, run: current) }
+            }
             guard current == run else { return }
             isWorking = false
             work = nil
@@ -128,29 +144,98 @@ final class AppModel {
                 } else {
                     continueConversation()
                 }
-            case .failure(is CancellationError):
-                add(.step, "Angehalten")
-            case .failure(let error as URLError) where error.code == .cancelled:
-                add(.step, "Angehalten")
-            case .failure(let error as URLError) where error.code == .cannotConnectToHost:
-                add(.problem, "Der Modell-Server antwortet nicht. Läuft er?")
             case .failure(let error):
-                add(.problem, error.localizedDescription)
+                if Self.isStop(error) { add(.step, "Angehalten") } else { add(.problem, Self.describe(error)) }
             }
         }
     }
 
-    private func makeAgent(_ choice: Preferences.Choice) -> Agent {
-        let provider = preferences.provider
-        let config = ModelConfig(
+    private var config: ModelConfig {
+        let provider = preferences.provider, choice = preferences[provider]
+        return ModelConfig(
             provider: provider, model: choice.model, baseURL: choice.baseURL, key: Keychain.read(provider.rawValue)
         )
+    }
+
+    private func makeAgent(_ choice: Preferences.Choice) -> Agent {
+        let calibration = preferences.calibration
         let options = Computer.Options(
-            screenshots: choice.sendsScreenshots, fullState: provider.needsFullState, client: UUID().uuidString
+            screenshots: choice.sendsScreenshots && calibration?.readsImages != false,
+            fullState: preferences.provider.needsFullState, client: UUID().uuidString, scale: calibration?.scale
         )
-        return Agent(conversation: ModelSession(config: config, system: Agent.prompt)) { [computer] call in
-            await computer.execute(call, options: options)
+        let session = ModelSession(config: config, system: Agent.prompt, tools: calibration?.tools ?? ToolSpec.all)
+        return Agent(conversation: session) { [computer] call in await computer.execute(call, options: options) }
+    }
+
+    // MARK: - Test of the model
+
+    /// Every model is tested once, right after it was chosen. Without a key that happens before the first task.
+    private func testNewModel() {
+        cancelTest()
+        testProblem = nil
+        testDelay = Task {
+            // The name of a model can also be typed.
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled, preferences.calibration == nil, !preferences[preferences.provider].model.isEmpty,
+                !preferences.provider.needsKey || !config.key.isEmpty
+            else { return }
+            testModel()
         }
+    }
+
+    /// Replaces the saved result. The tools depend on it, so the conversation starts again.
+    func testAgain() {
+        guard !isWorking else { return }
+        resetAgent()
+        cancelTest()
+        testModel()
+    }
+
+    @discardableResult
+    private func testModel() -> Task<Void, any Error> {
+        testDelay?.cancel()
+        if let test { return test }
+        testProblem = nil
+        testedPictures = 0
+        let config = config, images = preferences[preferences.provider].sendsScreenshots
+        let test = Task {
+            let result = await Result {
+                try await Calibration.run(images: images) { count in
+                    await self.showTested(count)
+                } conversation: { tools in
+                    ModelSession(config: config, system: Agent.prompt, tools: tools)
+                }
+            }
+            // Another model may have been chosen in the meantime.
+            try Task.checkCancellation()
+            self.test = nil
+            testedPictures = nil
+            switch result {
+            case .success(let calibration):
+                preferences.calibration = calibration
+                add(calibration.isComplete ? .step : .problem, "\(modelTitle) \(calibration.summary)")
+            case .failure(let error):
+                testProblem = Self.describe(error)
+                throw error
+            }
+        }
+        self.test = test
+        return test
+    }
+
+    func testNote(_ count: Int) -> String {
+        "Modell wird getestet" + (count == 0 ? " …" : ": Bild \(count) von \(Calibration.pictures)")
+    }
+
+    private func showTested(_ count: Int) {
+        if !Task.isCancelled { testedPictures = count }
+    }
+
+    private func cancelTest() {
+        testDelay?.cancel()
+        test?.cancel()
+        test = nil
+        testedPictures = nil
     }
 
     private func handle(_ event: AgentEvent, run: Int) {
@@ -195,6 +280,7 @@ final class AppModel {
     func stop() {
         speaker.stop()
         cancelListening()
+        cancelTest()
         work?.cancel()
         if Date().timeIntervalSince(lastMCPCall) < 120 { isMCPPaused = true }
         mcpStep = nil
@@ -347,6 +433,15 @@ final class AppModel {
     }
 
     // MARK: - Texts
+
+    private static func isStop(_ error: any Error) -> Bool {
+        error is CancellationError || (error as? URLError)?.code == .cancelled
+    }
+
+    private static func describe(_ error: any Error) -> String {
+        (error as? URLError)?.code == .cannotConnectToHost
+            ? "Der Modell-Server antwortet nicht. Läuft er?" : error.localizedDescription
+    }
 
     static func describe(_ call: ToolCall) -> String {
         let app = call.arguments?["app"]?.string ?? "einer App"

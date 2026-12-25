@@ -100,6 +100,23 @@ final class SelfTest {
         await call("drag", ["from_x": from["x"]!, "from_y": from["y"]!, "to_x": to["x"]!, "to_y": to["y"]!])
         check("drag: Ziehen", abs((state["dragged"] as? Double ?? 0) - 132) < 8, "\(state["dragged"] ?? "")")
 
+        // The same place, named the way other models do it.
+        let computer = Computer(), pixel = point("canvas"), size = state["window"] as? [Double] ?? [0, 0, 1, 1]
+        func click(_ scale: PointScale?, _ x: Double, _ y: Double) async -> ToolOutput {
+            _ = await computer.execute(ToolCall(id: "", name: "read_app", arguments: ["app": .string(app)]))
+            let call = ToolCall(id: "", name: "click", arguments: ["app": .string(app), "x": .number(x), "y": .number(y)])
+            let output = await computer.execute(call, options: Computer.Options(scale: scale))
+            await pause(80)
+            return output
+        }
+        let before = state["clicks"] as? Int ?? 0
+        let x = (pixel["x"]?.double ?? 0) / shotWidth * 1000
+        let y = (pixel["y"]?.double ?? 0) / (shotWidth * size[3] / size[2]) * 1000
+        output = await click(.grid(1000), x, y)
+        check("click: Stelle im Raster 0 bis 1000", state["clicks"] as? Int == before + 1, output.text)
+        output = await click(nil, x, y)
+        check("click: Stelle abgelehnt, wenn das Modell nicht trifft", output.isError && state["clicks"] as? Int == before + 1, output.text)
+
         output = await call("scroll", ["element": await number("\"Reihen\""), "direction": "down"])
         check("scroll: eine Seite nach unten", (state["scrolled"] as? Double ?? 0) > 80, "\(state["scrolled"] ?? "") \(output.text)")
 

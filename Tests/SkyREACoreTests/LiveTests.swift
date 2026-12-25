@@ -48,6 +48,17 @@ import Testing
     }
 
     @Test(.enabled(if: environment["SKYREA_OLLAMA_MODEL"] != nil), .timeLimit(.minutes(5)))
+    func modelIsCalibrated() async throws {
+        let config = ModelConfig(provider: .local, model: Self.environment["SKYREA_OLLAMA_MODEL"]!)
+        let result = try await Calibration.run(images: true) {
+            ModelSession(config: config, system: Agent.prompt, tools: $0)
+        }
+        print("Kalibrierung: \(result)")
+        #expect(result.callsTools && result.readsImages == true)
+        #expect(result.hits >= Calibration.pictures - 1)
+    }
+
+    @Test(.enabled(if: environment["SKYREA_OLLAMA_MODEL"] != nil), .timeLimit(.minutes(5)))
     func localModelFinishesATask() async throws {
         let config = ModelConfig(provider: .local, model: Self.environment["SKYREA_OLLAMA_MODEL"]!)
         #expect(try await config.models().contains { $0.id == config.model })

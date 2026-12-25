@@ -9,6 +9,11 @@ struct OverlayView: View {
         VStack(alignment: .leading, spacing: 10) {
             header
             if !model.entries.isEmpty { transcript }
+            if let count = model.testedPictures {
+                Text(model.testNote(count)).font(.callout).foregroundStyle(.secondary)
+            } else if let problem = model.testProblem, model.entries.last?.text != problem {
+                Text(problem).font(.callout).foregroundStyle(.orange)
+            }
             if model.isConversing { conversationNote }
             if model.isMCPPaused { pausedNote } else if let step = model.mcpStep { mcpNote(step) }
             input

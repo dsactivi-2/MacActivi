@@ -3,6 +3,7 @@
 Menüleisten-App für den Mac: Du schreibst oder sagst, was zu tun ist, und ein Modell deiner Wahl bedient die Apps. Andere KI-Programme können SkY-REA über MCP mitbenutzen. Nur für die Eigennutzung.
 
 - **Freie Modellwahl:** Anthropic, OpenAI, Google Gemini, OpenRouter oder lokal mit Ollama und LM Studio
+- **Selbsttest:** Jedes neue Modell wird mit gemalten Bildern getestet und kalibriert, damit Klicks sitzen
 - **Text, Sprache oder MCP:** Fenster per Kurzbefehl, lokale Spracherkennung, MCP-Server für Claude, ChatGPT, Hermes und andere
 - **Hintergrundbedienung:** Klicks auf Elemente, Text und Menüs gehen meist, ohne dass die App nach vorn kommt
 - **Notausstopp:** eine Taste (⌃⌥ Escape) oder zweimal Escape hält alles an
