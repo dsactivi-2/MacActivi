@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Checks every tool, the block list, password fields and the emergency stop on a real screen.
 # Uses only its own test apps. Starts as soon as mouse and keyboard rest for a few seconds and then
-# needs the screen for about half a minute. Clicks and keys of the user make the result invalid.
+# needs the screen for about half a minute. Failures do not count when the user clicked or typed in between.
 # A running SkY-REA is restarted. Its current task and conversation are lost.
 set -euo pipefail
 cd "${0:A:h}/.."
@@ -45,11 +45,10 @@ done
 [[ -z "$running" ]] || echo "SkY-REA wird für die Prüfung beendet und danach neu gestartet."
 echo "Fragt macOS nach dem Zugriff auf den Bildschirm, bitte erlauben. Sonst Maus und Tastatur loslassen, bis das Ergebnis erscheint."
 open -n -g "$app/SkY-REA.app" --args selftest "$folder"
-for _ in {1..2400}; do
-    [[ -s "$folder/ergebnis.txt" ]] && break
-    sleep 0.5
-done
-[[ -s "$folder/ergebnis.txt" ]] || { echo "Kein Ergebnis."; exit 1; }
+sleep 2
+# Waits as long as the check itself, which first needs a break of the user, but not for a crashed one.
+while [[ ! -s "$folder/ergebnis.txt" ]] && pgrep -f "$app/SkY-REA.app" > /dev/null; do sleep 0.5; done
+[[ -s "$folder/ergebnis.txt" ]] || { echo "Kein Ergebnis: Die Prüfung wurde beendet oder ist abgestürzt."; exit 1; }
 cat "$folder/ergebnis.txt"
 echo
 grep -q '^ALLES BESTANDEN' "$folder/ergebnis.txt"

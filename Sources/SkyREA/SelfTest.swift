@@ -14,6 +14,9 @@ final class SelfTest {
     private var failures = 0
     /// Clicks and keys of the user, who got in the way of the check.
     private var disturbances = 0
+    /// Escape of the user can trigger the stop, which would then look as if the check had done it.
+    private var foreignEscapes = 0
+    private var errors = 0
     /// Everything a model would have seen.
     private var transcript = ""
     private var shotWidth = 0.0
@@ -41,7 +44,9 @@ final class SelfTest {
         let kinds: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]
         let monitor = NSEvent.addGlobalMonitorForEvents(matching: kinds) { [weak self] event in
             let marker = event.cgEvent?.getIntegerValueField(.eventSourceUserData)
-            if marker != Input.marker, marker != Self.marker { self?.disturbances += 1 }
+            guard let self, marker != Input.marker, marker != Self.marker else { return }
+            disturbances += 1
+            if event.type == .keyDown, event.keyCode == UInt16(kVK_Escape) { foreignEscapes += 1 }
         }
         defer { monitor.map(NSEvent.removeMonitor) }
         await tools()
@@ -49,11 +54,16 @@ final class SelfTest {
         await emergencyStop()
         await blockedApps()
         check("Geheimtext taucht in keiner Antwort auf", !transcript.contains("4711"))
-        if disturbances > 0 {
-            report.append("UNGÜLTIG: \(disturbances) Klicks oder Tasten kamen während der Prüfung von außen. Bitte wiederholen.")
-            return report.joined(separator: "\n")
+        let passed = report.count { $0.hasPrefix("✔") }
+        let foreign = "\(disturbances) Klicks oder Tasten kamen während der Prüfung von außen"
+        if foreignEscapes > 0 || (failures > 0 && disturbances > 0) {
+            report.append("UNGÜLTIG: \(failures) Fehler, aber \(foreign), davon \(foreignEscapes) Escape. Bitte wiederholen.")
+        } else if failures > 0 {
+            report.append("FEHLER: \(failures)")
+        } else {
+            // Input of the user breaks checks, it does not make them pass.
+            report.append("ALLES BESTANDEN: \(passed)" + (disturbances > 0 ? " (\(foreign))" : ""))
         }
-        report.append(failures == 0 ? "ALLES BESTANDEN: \(report.count { $0.hasPrefix("✔") })" : "FEHLER: \(failures)")
         return report.joined(separator: "\n")
     }
 
@@ -61,6 +71,7 @@ final class SelfTest {
 
     private func tools() async {
         report.append("\nFunktionen")
+        errors = 0
         var output = await call("list_apps", [:])
         check("list_apps: nennt laufende Apps", output.text.contains("Finder"))
         output = await call("read_app")
@@ -92,6 +103,10 @@ final class SelfTest {
         output = await call("scroll", ["element": await number("\"Reihen\""), "direction": "down"])
         check("scroll: eine Seite nach unten", (state["scrolled"] as? Double ?? 0) > 80, "\(state["scrolled"] ?? "") \(output.text)")
 
+        await call("scroll", ["element": await number("\"Reihen\""), "direction": "down", "pages": 2])
+        await call("scroll", ["element": await number("\"Reihen\""), "direction": "up", "pages": 3])
+        check("scroll: mehrere Seiten hin und zurück", state["scrolled"] as? Double == 0, "\(state["scrolled"] ?? "")")
+
         await call("set_value", ["element": await number("\"Regler\""), "value": "7"])
         check("set_value: Regler", state["slider"] as? Double == 7)
         await call("set_value", ["element": await number("\"Textfeld\""), "value": "Hallo Welt"])
@@ -113,6 +128,7 @@ final class SelfTest {
         let start = Date()
         await call("wait", ["seconds": 1])
         check("wait: wartet", Date().timeIntervalSince(start) >= 1)
+        check("keine Funktion hat einen Fehler gemeldet", errors == 0, "\(errors)")
     }
 
     // MARK: - Protection
@@ -185,7 +201,12 @@ final class SelfTest {
 
     private func emergencyStop() async {
         report.append("\nNotausstopp")
+        let old = Shortcut(code: kVK_F13, modifiers: controlKey | optionKey)
+        let isRegistered = shortcuts.register(old, for: .stop)
         check("Tasten sind frei: \(Shortcut.standardStop.title)", shortcuts.register(.standardStop, for: .stop))
+        Self.press(kVK_F13, [.maskControl, .maskAlternate])
+        await pause(300)
+        check("nach dem Ändern wirkt die alte Notaus-Taste nicht mehr", isRegistered && !model.isMCPPaused)
         await stopWhileTyping("Notaus-Taste") { Self.press(kVK_Escape, [.maskControl, .maskAlternate]) }
         check("Notaus-Taste sperrt MCP", model.isMCPPaused)
         let output = await call("press_key", ["key": "cmd+s"])
@@ -281,6 +302,7 @@ final class SelfTest {
         arguments["app"] = .string(app ?? self.app)
         let output = await model.runMCP(ToolCall(id: "", name: name, arguments: .object(arguments)), client: "selftest")
         transcript += output.text + "\n"
+        if output.isError { errors += 1 }
         if let match = output.text.firstMatch(of: /Screenshot: (\d+) x/) { shotWidth = Double(match.1) ?? 0 }
         // The test app reports its state every 30 ms.
         await pause(80)

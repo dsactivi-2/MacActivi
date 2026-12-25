@@ -93,7 +93,7 @@ public actor Computer {
         for target in targets.values { target.seen[client] = nil }
     }
 
-    /// Cancelling the calling task stops the tool, also while it waits for its turn.
+    /// Cancelling the calling task stops the tool. If it still waits for its turn, it does nothing when the turn comes.
     public func execute(_ call: ToolCall, options: Options = Options()) async -> ToolOutput {
         let previous = last
         let task = Task { () -> ToolOutput in
@@ -244,20 +244,21 @@ public actor Computer {
 
     private func scroll(_ arguments: JSON, on target: Target) async throws {
         let direction = try text("direction", arguments).lowercased()
-        let pages = min(max(arguments["pages"]?.double ?? 1, 0.1), 20)
+        var pages = min(max(arguments["pages"]?.double ?? 1, 0.1), 20)
         let start = arguments["element"] == nil ? target.window : try element(arguments, in: target)
         guard let start else { throw ToolError("The app has no open window.") }
         let area = start.ancestor(role: "AXScrollArea") ?? start
 
         if ["up", "down"].contains(direction), pages == pages.rounded(), area.role == "AXScrollArea" {
             let action = direction == "down" ? "AXScrollDownByPage" : "AXScrollUpByPage"
-            // Some lists offer the action but refuse it. The scroll wheel below works for them.
-            if area.actions.contains(action), area.perform(action) == .success {
-                for _ in 1..<Int(pages) {
+            // Some lists offer the action but refuse it. The scroll wheel below does the pages that are left.
+            if area.actions.contains(action) {
+                while pages > 0 {
                     try Task.checkCancellation()
-                    try check(area.perform(action))
+                    guard [.success, .cannotComplete].contains(area.perform(action)) else { break }
+                    pages -= 1
                 }
-                return
+                if pages == 0 { return }
             }
         }
         guard var frame = area.frame else { throw ToolError("This element has no position.") }

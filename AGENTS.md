@@ -63,7 +63,7 @@ Nicht direkt `swift build` oder `swift test` verwenden. Ohne Xcode fehlen dem SD
 ## Testen an echten Apps
 
 - `scripts/test.sh` bedient keine Apps. Dabei soll es bleiben.
-- `scripts/selftest.sh` bedient nur seine eigenen Test-Apps, braucht aber Bildschirm und Freigaben. Pflicht nach Änderungen an `Computer`, `TreeReader`, `Input`, `Policy` oder am Stopp. Es holt Fenster nach vorn: vorher ankündigen. „UNGÜLTIG“ heißt, dass jemand getippt oder geklickt hat, dann wiederholen.
+- `scripts/selftest.sh` bedient nur seine eigenen Test-Apps, braucht aber Bildschirm und Freigaben. Pflicht nach Änderungen an `Computer`, `TreeReader`, `Input`, `Policy` oder am Stopp. Es holt Fenster nach vorn: vorher ankündigen. „UNGÜLTIG“ heißt, dass etwas fehlschlug, während jemand tippte oder klickte, oder dass jemand Escape drückte. Dann wiederholen.
 - Läufe mit echten Apps nur nach Freigabe, in einem neuen leeren Dokument, ohne zu sichern. Danach aufräumen.
 - macOS-Freigaben erteilt nur der Nutzer. Nicht per Skript oder Steuerungstool setzen.
 

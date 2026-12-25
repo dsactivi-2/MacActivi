@@ -196,7 +196,8 @@ private struct ShortcutField: View {
         .onChange(of: isRecording) { if !isRecording { removeMonitor() } }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
             guard isRecording else { return }
-            note = "Es kamen keine Tasten an. Vermutlich benutzt sie schon eine andere App."
+            // Keep the reason when keys did arrive but were refused.
+            note = note ?? "Es kamen keine Tasten an. Vermutlich benutzt sie schon eine andere App."
             stop()
         }
         .onDisappear { if isRecording { stop() } }
