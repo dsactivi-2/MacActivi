@@ -19,8 +19,12 @@ swift build $flags
 
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
-mkdir -p "$staging/Contents/MacOS"
+mkdir -p "$staging/Contents/MacOS" "$staging/Contents/Resources" "$staging/MacActivi.iconset"
 cp "$(swift build $flags --show-bin-path)/MacActivi" "$staging/Contents/MacOS/MacActivi"
+
+swiftc -swift-version 6 -default-isolation MainActor -o "$staging/icon" Sources/MacActivi/Logo.swift scripts/icon/main.swift
+"$staging/icon" "$staging/MacActivi.iconset"
+iconutil -c icns -o "$staging/Contents/Resources/MacActivi.icns" "$staging/MacActivi.iconset"
 
 cat > "$staging/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -30,6 +34,7 @@ cat > "$staging/Contents/Info.plist" <<'PLIST'
     <key>CFBundleIdentifier</key><string>io.activi.macactivi</string>
     <key>CFBundleName</key><string>MacActivi</string>
     <key>CFBundleExecutable</key><string>MacActivi</string>
+    <key>CFBundleIconFile</key><string>MacActivi</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.1.0</string>
     <key>CFBundleVersion</key><string>2</string>
