@@ -1,0 +1,338 @@
+import AppKit
+import AVFoundation
+import Observation
+import SkyREACore
+
+@Observable
+final class AppModel {
+    struct Entry: Identifiable {
+        enum Kind { case user, assistant, step, problem }
+        let id = UUID()
+        let kind: Kind
+        let text: String
+    }
+
+    enum Listening { case off, starting, on, finishing }
+    enum SettingsTab { case model, usage, mcp, permissions }
+
+    private(set) var entries: [Entry] = []
+    private(set) var isWorking = false
+    private(set) var listening = Listening.off
+    private(set) var heard = ""
+    /// The user stopped an MCP client. It stays locked out until the user lets it continue.
+    private(set) var isMCPPaused = false
+    private(set) var mcpStep: String?
+    var draft = ""
+    var settingsTab = SettingsTab.model
+
+    var preferences = Preferences.load() {
+        didSet {
+            guard preferences != oldValue else { return }
+            preferences.save()
+            let old = oldValue[oldValue.provider]
+            if preferences.provider != oldValue.provider || preferences[preferences.provider] != old { resetAgent() }
+            if preferences.allowsTerminals != oldValue.allowsTerminals {
+                let policy = Policy(allowTerminals: preferences.allowsTerminals)
+                Task { await computer.configure(policy: policy) }
+            }
+            if preferences.shortcut != oldValue.shortcut { onShortcutChange() }
+        }
+    }
+
+    /// Set by the app delegate.
+    @ObservationIgnored var onShortcutChange: () -> Void = {}
+    @ObservationIgnored var showOverlay: () -> Void = {}
+    @ObservationIgnored var showSettings: () -> Void = {}
+    @ObservationIgnored var releaseKeyboard: () -> Void = {}
+
+    private let computer: Computer
+    private let speaker = Speaker()
+    @ObservationIgnored private var agent: Agent?
+    @ObservationIgnored private var work: Task<Void, Never>?
+    /// Counts tasks, so that a stopped one cannot write into the next.
+    @ObservationIgnored private var run = 0
+    @ObservationIgnored private var transcription: Transcription?
+    @ObservationIgnored private var microphone: Microphone?
+    @ObservationIgnored private var silence: Task<Void, Never>?
+    @ObservationIgnored private var recording = 0
+    @ObservationIgnored private var lastMCPCall = Date.distantPast
+
+    init(hooks: Computer.Hooks) {
+        computer = Computer(policy: Policy(allowTerminals: Preferences.load().allowsTerminals), hooks: hooks)
+    }
+
+    // MARK: - Conversation
+
+    var modelTitle: String {
+        let model = preferences[preferences.provider].model
+        return model.isEmpty ? "Modell wählen" : model
+    }
+
+    func send(_ text: String, spoken: Bool = false) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        speaker.stop()
+        if isWorking, let agent {
+            add(.user, text)
+            Task { await agent.steer(text) }
+            return
+        }
+        let choice = preferences[preferences.provider]
+        guard !choice.model.isEmpty else {
+            draft = text
+            settingsTab = .model
+            showSettings()
+            return
+        }
+        guard AXIsProcessTrusted() else {
+            draft = text
+            settingsTab = .permissions
+            showSettings()
+            return
+        }
+        add(.user, text)
+        if agent == nil, choice.sendsScreenshots, !CGPreflightScreenCaptureAccess() {
+            add(.step, "Ohne die Freigabe „Bildschirmaufnahme“ arbeite ich ohne Screenshots.")
+        }
+        releaseKeyboard()
+        isWorking = true
+
+        let agent = agent ?? makeAgent(choice)
+        self.agent = agent
+        let readsAloud = spoken && preferences.readsAloud
+        run += 1
+        let current = run
+        work = Task {
+            let result = await Result { try await agent.run(text) { event in await self.handle(event, run: current) } }
+            guard current == run else { return }
+            isWorking = false
+            work = nil
+            switch result {
+            case .success(let answer):
+                if !answer.isEmpty { add(.assistant, answer) }
+                if readsAloud { speaker.say(answer, language: preferences.language) }
+            case .failure(is CancellationError):
+                add(.step, "Angehalten")
+            case .failure(let error as URLError) where error.code == .cancelled:
+                add(.step, "Angehalten")
+            case .failure(let error as URLError) where error.code == .cannotConnectToHost:
+                add(.problem, "Der Modell-Server antwortet nicht. Läuft er?")
+            case .failure(let error):
+                add(.problem, error.localizedDescription)
+            }
+        }
+    }
+
+    private func makeAgent(_ choice: Preferences.Choice) -> Agent {
+        let provider = preferences.provider
+        let config = ModelConfig(
+            provider: provider, model: choice.model, baseURL: choice.baseURL, key: Keychain.read(provider.rawValue)
+        )
+        let options = Computer.Options(
+            screenshots: choice.sendsScreenshots, fullState: provider.needsFullState, client: UUID().uuidString
+        )
+        return Agent(conversation: ModelSession(config: config, system: Agent.prompt)) { [computer] call in
+            await computer.execute(call, options: options)
+        }
+    }
+
+    private func handle(_ event: AgentEvent, run: Int) {
+        guard run == self.run else { return }
+        switch event {
+        case .text(let text): add(.assistant, text)
+        case .action(let call): add(.step, Self.describe(call))
+        case .actionFailed(let notice):
+            if let notice { add(.problem, notice) } else { add(.step, "Das hat nicht geklappt") }
+        }
+    }
+
+    private func add(_ kind: Entry.Kind, _ text: String) {
+        entries.append(Entry(kind: kind, text: text))
+        if entries.count > 300 { entries.removeFirst(entries.count - 300) }
+    }
+
+    /// History is stored in the format of one model, so another model starts fresh.
+    private func resetAgent() {
+        abandonWork()
+        if !entries.isEmpty { add(.step, "Neue Unterhaltung mit \(modelTitle)") }
+    }
+
+    func newConversation() {
+        speaker.stop()
+        cancelListening()
+        abandonWork()
+        entries = []
+        draft = ""
+    }
+
+    private func abandonWork() {
+        work?.cancel()
+        work = nil
+        run += 1
+        isWorking = false
+        agent = nil
+    }
+
+    /// Stops the task, speech and MCP clients.
+    func stop() {
+        speaker.stop()
+        cancelListening()
+        work?.cancel()
+        if Date().timeIntervalSince(lastMCPCall) < 120 { isMCPPaused = true }
+        mcpStep = nil
+        Task { await computer.stop() }
+    }
+
+    // MARK: - MCP
+
+    func runMCP(_ call: ToolCall, client: String) async -> ToolOutput {
+        guard preferences.allowsMCP else {
+            return .failure("MCP access is turned off. The user has to turn it on in the SkY-REA settings.")
+        }
+        guard !isMCPPaused else {
+            return .failure("The user stopped SkY-REA. Do not try again. Ask the user how to continue.")
+        }
+        lastMCPCall = Date()
+        let step = Self.describe(call)
+        mcpStep = step
+        showOverlay()
+        let output = await computer.execute(call, options: Computer.Options(client: client))
+        lastMCPCall = Date()
+        Task {
+            try? await Task.sleep(for: .seconds(8))
+            if mcpStep == step, Date().timeIntervalSince(lastMCPCall) >= 7.5 { mcpStep = nil }
+        }
+        return output
+    }
+
+    func resumeMCP() {
+        isMCPPaused = false
+        lastMCPCall = .distantPast
+    }
+
+    // MARK: - Voice
+
+    /// `held`: the user keeps the shortcut pressed and ends the recording by releasing it.
+    func startListening(held: Bool) {
+        guard listening == .off else { return }
+        speaker.stop()
+        heard = ""
+        listening = .starting
+        recording += 1
+        let current = recording
+        showOverlay()
+        Task {
+            do {
+                guard await AVCaptureDevice.requestAccess(for: .audio) else {
+                    throw ModelError("SkY-REA darf das Mikrofon nicht benutzen. Bitte in den Systemeinstellungen erlauben.")
+                }
+                let language = Locale(identifier: preferences.language)
+                let transcription = try await Transcription(locale: language) { text in
+                    Task { @MainActor in self.hear(text, recording: current, held: held) }
+                }
+                guard recording == current, listening == .starting else {
+                    await transcription.cancel()
+                    return
+                }
+                microphone = try Microphone(transcription)
+                self.transcription = transcription
+                listening = .on
+                if !held { waitForSilence(seconds: 8) }
+            } catch {
+                guard recording == current else { return }
+                listening = .off
+                add(.problem, error.localizedDescription)
+            }
+        }
+    }
+
+    private func hear(_ text: String, recording: Int, held: Bool) {
+        guard recording == self.recording, listening == .on, text != heard else { return }
+        heard = text
+        if !held { waitForSilence(seconds: 1.8) }
+    }
+
+    private func waitForSilence(seconds: Double) {
+        silence?.cancel()
+        silence = Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            if !Task.isCancelled { finishListening() }
+        }
+    }
+
+    func finishListening() {
+        if listening == .starting { return cancelListening() }
+        guard listening == .on, let transcription else { return }
+        silence?.cancel()
+        microphone?.stop()
+        microphone = nil
+        self.transcription = nil
+        listening = .finishing
+        let current = recording
+        Task {
+            let text = (try? await transcription.finish()) ?? heard
+            guard recording == current else { return }
+            listening = .off
+            heard = ""
+            send(text, spoken: true)
+        }
+    }
+
+    func cancelListening() {
+        guard listening != .off else { return }
+        recording += 1
+        silence?.cancel()
+        microphone?.stop()
+        microphone = nil
+        let transcription = transcription
+        self.transcription = nil
+        listening = .off
+        heard = ""
+        Task { await transcription?.cancel() }
+    }
+
+    // MARK: - Texts
+
+    static func describe(_ call: ToolCall) -> String {
+        let app = call.arguments?["app"]?.string ?? "einer App"
+        switch call.name {
+        case "list_apps": return "Sieht nach, welche Apps es gibt"
+        case "read_app": return "Sieht sich \(app) an"
+        case "click": return "Klickt in \(app)"
+        case "drag": return "Zieht in \(app)"
+        case "scroll": return "Scrollt in \(app)"
+        case "type_text": return "Schreibt in \(app)"
+        case "press_key": return "Drückt \(call.arguments?["key"]?.string ?? "eine Taste") in \(app)"
+        case "set_value": return "Ändert einen Wert in \(app)"
+        case "select_text": return "Markiert Text in \(app)"
+        case "run_action": return "Führt eine Aktion in \(app) aus"
+        case "wait": return "Wartet auf \(app)"
+        default: return call.name
+        }
+    }
+}
+
+extension Result where Failure == any Error {
+    fileprivate init(_ body: () async throws -> Success) async {
+        do { self = .success(try await body()) } catch { self = .failure(error) }
+    }
+}
+
+/// Reads answers aloud with a voice of this Mac.
+final class Speaker {
+    private let synthesizer = AVSpeechSynthesizer()
+
+    func say(_ text: String, language: String) {
+        let plain = text.replacing(/[*_`#]/, with: "")
+        guard !plain.isEmpty else { return }
+        let utterance = AVSpeechUtterance(string: plain)
+        let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == language }
+        let best = voices.max { $0.quality.rawValue < $1.quality.rawValue }
+        utterance.voice = best.flatMap { $0.quality == .default ? nil : $0 } ?? AVSpeechSynthesisVoice(language: language)
+        synthesizer.speak(utterance)
+    }
+
+    func stop() {
+        synthesizer.stopSpeaking(at: .immediate)
+    }
+}

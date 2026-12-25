@@ -1,0 +1,61 @@
+#!/bin/zsh
+# Builds dist/SkY-REA.app and signs it with the first code signing identity of this Mac.
+set -euo pipefail
+cd "${0:A:h}/.."
+
+# From SDK 27 on, SwiftUI needs a macro plugin that ships only with Xcode.
+if [[ -z "${SDKROOT:-}" && ! -d /Applications/Xcode.app ]]; then
+    export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
+fi
+swift build -c release --product SkyREA
+
+app=dist/SkY-REA.app
+staging=$(mktemp -d)
+trap 'rm -rf "$staging"' EXIT
+mkdir -p "$staging/Contents/MacOS"
+cp "$(swift build -c release --show-bin-path)/SkyREA" "$staging/Contents/MacOS/SkyREA"
+
+cat > "$staging/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>local.skyrea.app</string>
+    <key>CFBundleName</key><string>SkY-REA</string>
+    <key>CFBundleExecutable</key><string>SkyREA</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.0.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleDevelopmentRegion</key><string>de</string>
+    <key>LSMinimumSystemVersion</key><string>26.0</string>
+    <key>LSUIElement</key><true/>
+    <key>NSMicrophoneUsageDescription</key><string>SkY-REA hört zu, solange du den Kurzbefehl hältst oder auf das Mikrofon klickst. Die Erkennung läuft auf diesem Mac.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>SkY-REA wandelt gesprochene Aufträge auf diesem Mac in Text um.</string>
+    <key>NSAppTransportSecurity</key>
+    <dict><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict>
+</plist>
+PLIST
+
+cat > "$staging/entitlements.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict><key>com.apple.security.device.audio-input</key><true/></dict>
+</plist>
+PLIST
+
+# A stable identity keeps the macOS permissions valid across builds.
+identity=${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk '/[0-9]+\)/ { print $2; exit }')}
+if [[ -z "$identity" ]]; then
+    echo "Keine Signatur-Identität gefunden. Die Freigaben gelten dann nur bis zum nächsten Build." >&2
+    identity=-
+fi
+
+rm -rf "$app"
+mkdir -p "$app"
+cp -R "$staging/Contents" "$app/"
+# The hardened runtime keeps other programs from injecting code and borrowing the permissions.
+codesign --force --options runtime --entitlements "$staging/entitlements.plist" --sign "$identity" "$app"
+codesign --verify --strict "$app"
+echo "Fertig: $PWD/$app"
