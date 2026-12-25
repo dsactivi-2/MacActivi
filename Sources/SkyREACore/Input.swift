@@ -62,11 +62,16 @@ public enum Input {
             mouse(.mouseMoved, point, .left)
             try await Task.sleep(for: .milliseconds(40))
             let steps = max(1, Int((max(abs(dx), abs(dy)) / 100).rounded(.up)))
-            for _ in 0..<steps {
+            var sent = (x: Int32(0), y: Int32(0))
+            for step in 1...steps {
+                // Rounding every step on its own would lose a few pixels.
+                let part = Double(step) / Double(steps)
+                let total = (x: Int32((dx * part).rounded()), y: Int32((dy * part).rounded()))
                 let event = CGEvent(
                     scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2,
-                    wheel1: Int32(dy / Double(steps)), wheel2: Int32(dx / Double(steps)), wheel3: 0
+                    wheel1: total.y - sent.y, wheel2: total.x - sent.x, wheel3: 0
                 )
+                sent = total
                 event?.location = point
                 post(event)
                 try await Task.sleep(for: .milliseconds(15))

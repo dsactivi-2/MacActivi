@@ -8,7 +8,7 @@ let isBlocked = Bundle.main.bundleIdentifier != "local.skyrea.testapp"
 let secret = "Geheimnis-4711"
 
 final class Canvas: NSView {
-    var clicks = 0, doubleClicks = 0, rightClicks = 0, dragged = 0.0
+    var clicks = 0, doubleClicks = 0, rightClicks = 0, dragged = 0.0, wheel = 0.0
     private var start = NSPoint.zero
 
     override func draw(_ dirtyRect: NSRect) {
@@ -20,6 +20,7 @@ final class Canvas: NSView {
         if event.clickCount == 2 { doubleClicks += 1 } else { clicks += 1 }
     }
     override func rightMouseDown(with event: NSEvent) { rightClicks += 1 }
+    override func scrollWheel(with event: NSEvent) { wheel += event.scrollingDeltaY }
     override func mouseUp(with event: NSEvent) {
         let distance = hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y)
         if distance > 5 { dragged = distance }
@@ -86,7 +87,9 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         area.autoresizingMask = [.width]
         scroll.documentView = area
 
-        add(canvas, "", 20, 20, 220, 160)
+        canvas.setAccessibilityElement(true)
+        canvas.setAccessibilityRole(.group)
+        add(canvas, "Fläche", 20, 20, 220, 160)
         let rows = NSTextView(frame: NSRect(x: 0, y: 0, width: 220, height: 3000))
         rows.string = (1...150).map { "Reihe \($0)" }.joined(separator: "\n")
         rows.isEditable = false
@@ -120,7 +123,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             "stepper": stepper.doubleValue, "field": field.stringValue, "area": area.string,
             "passwordUntouched": password.stringValue == secret, "clicks": canvas.clicks,
             "doubleClicks": canvas.doubleClicks, "rightClicks": canvas.rightClicks, "dragged": canvas.dragged,
-            "scrolled": Double(list.contentView.bounds.minY), "window": rect(window.frame),
+            "wheel": canvas.wheel, "scrolled": Double(list.contentView.bounds.minY), "window": rect(window.frame),
             "canvas": rect(window.convertToScreen(canvas.frame)),
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: state, options: .sortedKeys), data != written else { return }

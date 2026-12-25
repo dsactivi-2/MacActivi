@@ -45,10 +45,16 @@ done
 [[ -z "$running" ]] || echo "SkY-REA wird für die Prüfung beendet und danach neu gestartet."
 echo "Fragt macOS nach dem Zugriff auf den Bildschirm, bitte erlauben. Sonst Maus und Tastatur loslassen, bis das Ergebnis erscheint."
 open -n -g "$app/SkY-REA.app" --args selftest "$folder"
-sleep 2
-# Waits as long as the check itself, which first needs a break of the user, but not for a crashed one.
-while [[ ! -s "$folder/ergebnis.txt" ]] && pgrep -f "$app/SkY-REA.app" > /dev/null; do sleep 0.5; done
-[[ -s "$folder/ergebnis.txt" ]] || { echo "Kein Ergebnis: Die Prüfung wurde beendet oder ist abgestürzt."; exit 1; }
+for _ in {1..60}; do
+    pgrep -f "$app/SkY-REA.app" > /dev/null && break
+    sleep 0.5
+done
+# The check first needs a break of the user, so it may take a while. A crash ends the waiting at once.
+SECONDS=0
+while [[ ! -s "$folder/ergebnis.txt" ]] && (( SECONDS < 900 )) && pgrep -f "$app/SkY-REA.app" > /dev/null; do
+    sleep 0.5
+done
+[[ -s "$folder/ergebnis.txt" ]] || { echo "Kein Ergebnis: Die Prüfung ist abgestürzt oder hing länger als 15 Minuten."; exit 1; }
 cat "$folder/ergebnis.txt"
 echo
 grep -q '^ALLES BESTANDEN' "$folder/ergebnis.txt"

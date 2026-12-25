@@ -103,9 +103,19 @@ final class SelfTest {
         output = await call("scroll", ["element": await number("\"Reihen\""), "direction": "down"])
         check("scroll: eine Seite nach unten", (state["scrolled"] as? Double ?? 0) > 80, "\(state["scrolled"] ?? "") \(output.text)")
 
+        // The list is 160 points high. A page may be a little shorter, so that a line stays visible.
+        let first = state["scrolled"] as? Double ?? 0
         await call("scroll", ["element": await number("\"Reihen\""), "direction": "down", "pages": 2])
+        let second = state["scrolled"] as? Double ?? 0
+        await call("scroll", ["element": await number("\"Reihen\""), "direction": "up", "pages": 2])
+        let third = state["scrolled"] as? Double ?? 0
         await call("scroll", ["element": await number("\"Reihen\""), "direction": "up", "pages": 3])
-        check("scroll: mehrere Seiten hin und zurück", state["scrolled"] as? Double == 0, "\(state["scrolled"] ?? "")")
+        let top = state["scrolled"] as? Double
+        let steps = "\(first), \(second), \(third), \(top ?? -1)"
+        check("scroll: zwei Seiten hinunter und zurück (\(steps))", abs(second - first - 288) < 40 && abs(third - first) < 40)
+        check("scroll: bis zum Anfang", top == 0)
+        await call("scroll", ["element": await number("\"Fläche\""), "direction": "down", "pages": 2])
+        check("scroll: Mausrad, wo es keinen Rollbalken gibt", state["wheel"] as? Double == -288, "\(state["wheel"] ?? "")")
 
         await call("set_value", ["element": await number("\"Regler\""), "value": "7"])
         check("set_value: Regler", state["slider"] as? Double == 7)
