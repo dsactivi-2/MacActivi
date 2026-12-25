@@ -40,8 +40,7 @@ final class SelfTest {
         let kinds: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]
         let monitor = NSEvent.addGlobalMonitorForEvents(matching: kinds) { [weak self] event in
             let marker = event.cgEvent?.getIntegerValueField(.eventSourceUserData)
-            // The check itself presses Escape without the marker.
-            if marker != Input.marker, event.type != .keyDown || event.keyCode != UInt16(kVK_Escape) { self?.disturbances += 1 }
+            if marker != Input.marker, marker != Self.marker { self?.disturbances += 1 }
         }
         defer { monitor.map(NSEvent.removeMonitor) }
         await tools()
@@ -244,11 +243,15 @@ final class SelfTest {
         )
     }
 
+    /// Tells own key presses from those of the user. Not `Input.marker`, because the stop ignores that one.
+    private static let marker = Input.marker + 1
+
     /// Real key press as the keyboard would send it, so it takes the same way through macOS.
     private static func press(_ code: Int, _ flags: CGEventFlags) {
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: CGEventSource(stateID: .hidSystemState), virtualKey: CGKeyCode(code), keyDown: down)
             event?.flags = flags
+            event?.setIntegerValueField(.eventSourceUserData, value: marker)
             event?.post(tap: .cghidEventTap)
         }
     }

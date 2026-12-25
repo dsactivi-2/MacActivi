@@ -2,6 +2,7 @@
 # Checks every tool, the block list, password fields and the emergency stop on a real screen.
 # Uses only its own test apps. Starts as soon as mouse and keyboard rest for a few seconds and then
 # needs the screen for about half a minute. Clicks and keys of the user make the result invalid.
+# A running SkY-REA is restarted. Its current task and conversation are lost.
 set -euo pipefail
 cd "${0:A:h}/.."
 
@@ -32,11 +33,12 @@ for entry in Testfenster:local.skyrea.testapp Testtresor:com.bitwarden.skyreates
         CFBundlePackageType=APPL NSPrincipalClass=NSApplication; do
         plutil -insert "${pair%%=*}" -string "${pair#*=}" "$bundle/Contents/Info.plist"
     done
-    codesign --force --sign - "$bundle" 2> /dev/null
+    codesign --force --sign - "$bundle" 2> "$folder/sign.txt" || { cat "$folder/sign.txt"; exit 1; }
 done
 
 # The running app has registered the same emergency stop.
 [[ -z "$running" ]] || { kill "$running"; sleep 1; }
+[[ -z "$running" ]] || echo "SkY-REA wird für die Prüfung beendet und danach neu gestartet."
 echo "Bitte Maus und Tastatur loslassen, bis das Ergebnis erscheint."
 open -n -g "$folder/SkY-REA.app" --args selftest "$folder"
 for _ in {1..900}; do
