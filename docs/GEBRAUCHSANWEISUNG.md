@@ -275,6 +275,7 @@ SkY-REA muss nicht laufen, das andere Programm startet es bei Bedarf.
 | Auftrag startet nicht, Freigaben öffnen sich | Bedienungshilfen erlauben |
 | Freigabe ist gesetzt, wird aber nicht erkannt | In den Systemeinstellungen SkY-REA aus der Liste entfernen, neu hinzufügen, App neu starten |
 | „Ohne die Freigabe ‚Bildschirmaufnahme‘ …“ | Freigabe erteilen, SkY-REA neu starten |
+| macOS fragt erneut, ob SkY-REA direkt auf den Bildschirm zugreifen darf | Normal, kommt etwa alle 30 Tage. Erlauben. Solange die Frage offen ist, kommt keine App nach vorn |
 | „Zugriff verweigert. API-Key prüfen.“ | Key neu einfügen und „Laden“ klicken |
 | „Limit erreicht oder Guthaben aufgebraucht.“ | Guthaben beim Anbieter prüfen oder kurz warten |
 | „Modell oder Adresse nicht gefunden.“ | Modell neu aus der Liste wählen, Server-Adresse prüfen |

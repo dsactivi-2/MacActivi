@@ -8,12 +8,15 @@ cd "${0:A:h}/.."
 
 folder=$(mktemp -d)
 folder=${folder:A}
+# macOS remembers the answer about screen recording per location, so this one must not change.
+app=$PWD/.build/selftest/app
 running=$(pgrep -x SkyREA | head -1 || true)
 previous=
 [[ -n "$running" ]] && previous=${$(ps -o comm= -p "$running")%/Contents/MacOS/SkyREA}
 cleanup() {
     pkill -f "$folder/" || true
-    rm -rf "$folder"
+    pkill -f "$app/" || true
+    rm -rf "$folder" "$app"
     [[ -z "$previous" ]] || open -g "$previous"
 }
 trap cleanup EXIT
@@ -21,7 +24,8 @@ trap cleanup EXIT
 if [[ -z "${SDKROOT:-}" && ! -d /Applications/Xcode.app ]]; then
     export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
 fi
-scripts/build.sh --selftest "$folder" > "$folder/build.txt" 2>&1 || { cat "$folder/build.txt"; exit 1; }
+mkdir -p "$app"
+scripts/build.sh --selftest "$app" > "$folder/build.txt" 2>&1 || { cat "$folder/build.txt"; exit 1; }
 swiftc -swift-version 6 -default-isolation MainActor -o "$folder/TestApp" Tests/TestApp/main.swift
 # The last two have bundle IDs that are on the block list.
 for entry in Testfenster:local.skyrea.testapp Testtresor:com.bitwarden.skyreatest Testterminal:org.tabby.skyreatest; do
@@ -39,9 +43,9 @@ done
 # The running app has registered the same emergency stop.
 [[ -z "$running" ]] || { kill "$running"; sleep 1; }
 [[ -z "$running" ]] || echo "SkY-REA wird für die Prüfung beendet und danach neu gestartet."
-echo "Bitte Maus und Tastatur loslassen, bis das Ergebnis erscheint."
-open -n -g "$folder/SkY-REA.app" --args selftest "$folder"
-for _ in {1..900}; do
+echo "Fragt macOS nach dem Zugriff auf den Bildschirm, bitte erlauben. Sonst Maus und Tastatur loslassen, bis das Ergebnis erscheint."
+open -n -g "$app/SkY-REA.app" --args selftest "$folder"
+for _ in {1..2400}; do
     [[ -s "$folder/ergebnis.txt" ]] && break
     sleep 0.5
 done

@@ -359,7 +359,16 @@ public actor Computer {
             }
             try await Task.sleep(for: .milliseconds(50))
         }
-        throw ToolError("\(target.name) could not be brought to the front.")
+        // Often a dialog of macOS that waits for an answer, such as the monthly question about screen recording.
+        let front = NSWorkspace.shared.frontmostApplication
+        let isDialog = front?.bundleIdentifier == "com.apple.UserNotificationCenter"
+        let blocker = isDialog ? "a macOS dialog" : front?.localizedName ?? "another app"
+        throw ToolError(
+            "\(target.name) could not be brought to the front, \(blocker) stays there. Nothing was done.",
+            notice: isDialog
+                ? "macOS zeigt gerade einen Hinweis und wartet auf deine Antwort."
+                : "\(target.name) kommt nicht nach vorn, weil \(front?.localizedName ?? "eine andere App") davor bleibt."
+        )
     }
 
     private func withPointer(on target: Target, at points: [CGPoint], _ body: () async throws -> Void) async throws {

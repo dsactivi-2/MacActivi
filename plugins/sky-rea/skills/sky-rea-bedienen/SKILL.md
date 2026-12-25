@@ -50,6 +50,7 @@ Nach einer Aktion kommen oft nur die Änderungen: `~` geändert, `+` neu, `- gon
 | `Element … does not exist any more` | Oberfläche hat sich geändert: `read_app` |
 | `The window has moved …`, `There is no screenshot yet` | `read_app`, dann neue Koordinaten nehmen |
 | `… covers this point` | Ein anderes Fenster liegt darüber: Elementnummer verwenden oder den Nutzer bitten, es wegzuräumen |
+| `… could not be brought to the front` | Die genannte App oder ein macOS-Dialog bleibt davor. Den Nutzer bitten, das zu beantworten oder zu schließen |
 | `The text occurs more than once` | `before` oder `after` ergänzen |
 | `This menu entry is not available right now` | Erst die Voraussetzung schaffen, etwa Text markieren |
 | `No visible change` | Hat vermutlich nicht gewirkt. Anderen Weg wählen, nicht dasselbe wiederholen |

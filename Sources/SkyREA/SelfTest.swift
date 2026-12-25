@@ -37,6 +37,7 @@ final class SelfTest {
             return "ABGEBROCHEN: Bedienungshilfen oder Bildschirmaufnahme sind nicht freigegeben."
         }
         await waitForIdleUser()
+        await answerScreenRecordingQuestion()
         let kinds: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]
         let monitor = NSEvent.addGlobalMonitorForEvents(matching: kinds) { [weak self] event in
             let marker = event.cgEvent?.getIntegerValueField(.eventSourceUserData)
@@ -257,6 +258,17 @@ final class SelfTest {
     }
 
     // MARK: - Helpers
+
+    /// About once a month macOS asks whether the app may really see the screen. The question appears with the
+    /// first screenshot and stays in front until the user answers it.
+    private func answerScreenRecordingQuestion() async {
+        await call("read_app")
+        await pause(1500)
+        func isOpen() -> Bool { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.UserNotificationCenter" }
+        guard isOpen() else { return }
+        for _ in 0..<600 where isOpen() { await pause(500) }
+        await waitForIdleUser()
+    }
 
     private func waitForIdleUser() async {
         guard let any = CGEventType(rawValue: ~0) else { return }
