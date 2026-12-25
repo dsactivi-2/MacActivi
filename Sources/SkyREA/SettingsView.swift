@@ -52,6 +52,7 @@ private struct ModelSettings: View {
                     Text("Ollama-Modelle mit „cloud“ im Namen laufen nicht auf diesem Mac, sondern bei Ollama.")
                 }
             }
+            if !model.preferences[provider].model.isEmpty { test }
             Section {
                 if let problem { Text(problem).foregroundStyle(.orange) }
                 if models.count > 12 { TextField("Suchen", text: $filter) }
@@ -85,6 +86,39 @@ private struct ModelSettings: View {
             if !provider.needsKey || !key.isEmpty { load() }
         }
         .onDisappear(perform: saveKey)
+    }
+
+    private var test: some View {
+        Section {
+            HStack {
+                if let count = model.testedPictures {
+                    ProgressView().controlSize(.small)
+                    Text(model.testNote(count))
+                } else if let problem = model.testProblem {
+                    Text(problem).foregroundStyle(.orange)
+                } else if let result = model.preferences.calibration {
+                    Image(systemName: result.isComplete ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(result.isComplete ? .green : .orange)
+                    VStack(alignment: .leading) {
+                        Text("Das Modell \(result.summary)")
+                        Text("Getestet am \(result.date.formatted(date: .numeric, time: .shortened))")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } else {
+                    Text("Noch nicht getestet. Das passiert spätestens vor der ersten Aufgabe.")
+                }
+                Spacer()
+                Button(model.preferences.calibration == nil ? "Jetzt testen" : "Neu kalibrieren") {
+                    saveKey()
+                    model.testAgain()
+                }
+                .disabled(model.isWorking || model.testedPictures != nil)
+            }
+        } header: {
+            Text("Test und Kalibrierung")
+        } footer: {
+            Text("Läuft bei jedem neuen Modell von selbst. Es bekommt nur gemalte Bilder, nie deinen Bildschirm.")
+        }
     }
 
     private func saveKey() {

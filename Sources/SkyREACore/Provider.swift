@@ -132,7 +132,7 @@ enum HTTP {
                 try await Task.sleep(for: .seconds(min(max(hint ?? pow(2, Double(attempt)), 0.5), 30)))
                 continue
             }
-            throw ModelError(describe(status: status, data: data))
+            throw ModelError(describe(status: status, data: data), status: status)
         }
         throw ModelError("Keine Antwort vom Server.")
     }
@@ -144,6 +144,7 @@ enum HTTP {
         let hint = switch status {
         case 401, 403: "Zugriff verweigert. API-Key prüfen."
         case 404: "Modell oder Adresse nicht gefunden."
+        case 410: "Dieses Modell gibt es beim Anbieter nicht mehr. Bitte ein anderes wählen."
         case 429: "Limit erreicht oder Guthaben aufgebraucht."
         default: "Der Server meldet Fehler \(status)."
         }

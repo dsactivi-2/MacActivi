@@ -18,6 +18,8 @@ struct Preferences: Codable, Equatable {
     var readsAloud = true
     var allowsTerminals = false
     var allowsMCP = false
+    /// Test results by provider, server and model.
+    var calibrations: [String: Calibration] = [:]
 
     init() {}
 
@@ -36,11 +38,26 @@ struct Preferences: Codable, Equatable {
         readsAloud = read(.readsAloud, readsAloud)
         allowsTerminals = read(.allowsTerminals, allowsTerminals)
         allowsMCP = read(.allowsMCP, allowsMCP)
+        calibrations = read(.calibrations, calibrations)
     }
 
     subscript(provider: Provider) -> Choice {
         get { choices[provider.rawValue] ?? Choice() }
         set { choices[provider.rawValue] = newValue }
+    }
+
+    private var calibrationKey: String {
+        let choice = self[provider]
+        return [provider.rawValue, choice.baseURL, choice.model].joined(separator: " ")
+    }
+
+    /// Test result of the chosen model. `nil` also when images are on now but were not tested.
+    var calibration: Calibration? {
+        get {
+            let saved = calibrations[calibrationKey]
+            return self[provider].sendsScreenshots && saved?.readsImages == nil ? nil : saved
+        }
+        set { calibrations[calibrationKey] = newValue }
     }
 
     subscript(action: ShortcutAction) -> Shortcut? {
@@ -72,5 +89,25 @@ struct Preferences: Codable, Equatable {
 
     func save() {
         if let data = try? JSONEncoder().encode(self) { UserDefaults.standard.set(data, forKey: Self.key) }
+    }
+}
+
+extension Calibration {
+    /// Nothing the user has to know before using the model.
+    var isComplete: Bool { callsTools && readsImages != false && (readsImages == nil || scale != nil) }
+
+    var summary: String {
+        if !callsTools { return "ruft keine Funktionen auf und kann deshalb keine Apps bedienen." }
+        guard let readsImages else { return "bedient Apps. Bilder sind ausgeschaltet." }
+        if !readsImages { return "kann keine Bilder lesen. Es arbeitet nur mit erkannten Elementen, ohne Screenshots." }
+        guard let scale else {
+            return "liest Bilder, trifft darin aber nicht genau genug. Es klickt deshalb nur auf erkannte Elemente."
+        }
+        let unit = switch scale {
+        case .pixels: "Pixel"
+        case .grid(let end): "Raster 0 bis \(end.formatted(.number.precision(.fractionLength(0)).grouping(.never)))"
+        case .shrunk: "verkleinertes Bild"
+        }
+        return "ist kalibriert und trifft \(hits) von \(Self.pictures) Stellen im Bild (\(unit))."
     }
 }

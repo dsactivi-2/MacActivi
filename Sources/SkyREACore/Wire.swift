@@ -2,8 +2,22 @@ import Foundation
 
 public struct ModelError: LocalizedError, Sendable {
     public let message: String
-    public init(_ message: String) { self.message = message }
+    /// HTTP status, if the server answered with an error.
+    let status: Int?
+
+    public init(_ message: String) { self.init(message, status: nil) }
+    init(_ message: String, status: Int?) {
+        self.message = message
+        self.status = status
+    }
+
     public var errorDescription: String? { message }
+
+    /// The server understood and refused what was sent. Not a matter of access, limits or the connection.
+    var isAboutTheRequest: Bool {
+        guard let status else { return false }
+        return (400..<500).contains(status) && ![401, 402, 403, 408, 410, 429].contains(status)
+    }
 }
 
 public struct ModelReply: Sendable {

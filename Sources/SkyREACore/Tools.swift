@@ -60,10 +60,19 @@ public struct ToolSpec: Sendable {
         ["type": "string", "description": .string(description), "enum": .array(values.map(JSON.string))]
     }
 
+    /// Some models hit much better when they are asked for a position between 0 and 1000 instead of pixels.
+    public static let grid = specs(
+        horizontal: "horizontal position in the screenshot, from 0 at the left edge to 1000 at the right edge",
+        vertical: "vertical position in the screenshot, from 0 at the top edge to 1000 at the bottom edge"
+    )
+    public static let all = specs(
+        horizontal: "horizontal pixel in the screenshot", vertical: "vertical pixel in the screenshot"
+    )
+
     private static let app = text("App name, bundle identifier or path of the .app")
     private static let element = number("Element number from the latest state of this app")
 
-    public static let all: [ToolSpec] = [
+    private static func specs(horizontal: String, vertical: String) -> [ToolSpec] { [
         ToolSpec("list_apps", "List running apps and installed apps that can be opened.", [:]),
         ToolSpec(
             "read_app",
@@ -77,8 +86,8 @@ public struct ToolSpec: Sendable {
                 + "Clicking a menu lists its entries, which can then be clicked.",
             [
                 "app": app, "element": element,
-                "x": number("Horizontal pixel in the screenshot"),
-                "y": number("Vertical pixel in the screenshot"),
+                "x": number("Point, \(horizontal)"),
+                "y": number("Point, \(vertical)"),
                 "button": choice("Mouse button, default left", ["left", "right"]),
                 "count": number("Number of clicks, default 1"),
             ],
@@ -88,8 +97,8 @@ public struct ToolSpec: Sendable {
             "drag", "Drag with the left mouse button between two points in the latest screenshot.",
             [
                 "app": app,
-                "from_x": number("Start, horizontal pixel"), "from_y": number("Start, vertical pixel"),
-                "to_x": number("End, horizontal pixel"), "to_y": number("End, vertical pixel"),
+                "from_x": number("Start, \(horizontal)"), "from_y": number("Start, \(vertical)"),
+                "to_x": number("End, \(horizontal)"), "to_y": number("End, \(vertical)"),
             ],
             required: ["app", "from_x", "from_y", "to_x", "to_y"]
         ),
@@ -134,5 +143,5 @@ public struct ToolSpec: Sendable {
             "wait", "Wait for something to load, then return the state of the app.",
             ["app": app, "seconds": number("Seconds, 1 to 30")], required: ["app", "seconds"]
         ),
-    ]
+    ] }
 }

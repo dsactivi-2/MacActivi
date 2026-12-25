@@ -38,11 +38,16 @@ public actor Computer {
         public var fullState: Bool
         /// Changes are tracked per client, because each one has seen different states.
         public var client: String
+        /// How the client names points in a screenshot. `nil` turns off clicks by position.
+        public var scale: PointScale?
 
-        public init(screenshots: Bool = true, fullState: Bool = false, client: String = "app") {
+        public init(
+            screenshots: Bool = true, fullState: Bool = false, client: String = "app", scale: PointScale? = .pixels
+        ) {
             self.screenshots = screenshots
             self.fullState = fullState
             self.client = client
+            self.scale = scale
         }
     }
 
@@ -126,7 +131,7 @@ public actor Computer {
             if call.name == "read_app" { return await state(of: target, options, full: true) }
             // Waiting for the app swallows a stop. Without this check the action would still happen.
             try Task.checkCancellation()
-            try await perform(call.name, arguments, on: target)
+            try await perform(call.name, arguments, on: target, options.scale)
             await settle(target)
             return await state(of: target, options, full: options.fullState)
         } catch let error as ToolError {
@@ -140,13 +145,13 @@ public actor Computer {
 
     // MARK: - Actions
 
-    private func perform(_ name: String, _ arguments: JSON, on target: Target) async throws {
+    private func perform(_ name: String, _ arguments: JSON, on target: Target, _ scale: PointScale?) async throws {
         switch name {
         case "click":
-            try await click(arguments, on: target)
+            try await click(arguments, on: target, scale)
         case "drag":
-            let start = try point("from_x", "from_y", arguments, in: target)
-            let end = try point("to_x", "to_y", arguments, in: target)
+            let start = try point("from_x", "from_y", arguments, in: target, scale)
+            let end = try point("to_x", "to_y", arguments, in: target, scale)
             try await withPointer(on: target, at: [start, end]) { try await Input.drag(from: start, to: end) }
         case "scroll":
             try await scroll(arguments, on: target)
@@ -185,7 +190,7 @@ public actor Computer {
     ]
     private static let textRoles: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
 
-    private func click(_ arguments: JSON, on target: Target) async throws {
+    private func click(_ arguments: JSON, on target: Target, _ scale: PointScale?) async throws {
         let right = arguments["button"]?.string == "right"
         let count = arguments["count"]?.int ?? 1
         let point: CGPoint
@@ -214,7 +219,7 @@ public actor Computer {
             }
             point = CGPoint(x: frame.midX, y: frame.midY)
         } else {
-            point = try self.point("x", "y", arguments, in: target)
+            point = try self.point("x", "y", arguments, in: target, scale)
             var hit: AXUIElement?
             if AXUIElementCopyElementAtPosition(target.root.ref, Float(point.x), Float(point.y), &hit) == .success {
                 element = hit.map(Element.init)
@@ -600,16 +605,25 @@ public actor Computer {
         return element
     }
 
-    private func point(_ x: String, _ y: String, _ arguments: JSON, in target: Target) throws -> CGPoint {
+    private func point(
+        _ x: String, _ y: String, _ arguments: JSON, in target: Target, _ scale: PointScale?
+    ) throws -> CGPoint {
         guard let horizontal = arguments[x]?.double, let vertical = arguments[y]?.double else {
             throw ToolError("Give either element or both \(x) and \(y).")
+        }
+        guard let scale else {
+            throw ToolError(
+                "Positions in screenshots are turned off, because you do not hit them well enough. Use element numbers.",
+                notice: "Dieses Modell trifft Stellen im Bild nicht genau genug. Es darf nur erkannte Elemente anklicken."
+            )
         }
         guard let shot = target.shot else { throw ToolError("There is no screenshot yet. Call read_app first.") }
         guard let frame = target.window?.frame, abs(frame.minX - shot.frame.minX) < 2,
             abs(frame.minY - shot.frame.minY) < 2, abs(frame.width - shot.frame.width) < 2,
             abs(frame.height - shot.frame.height) < 2
         else { throw ToolError("The window has moved since the last screenshot. Call read_app.") }
-        guard let point = shot.screenPoint(x: horizontal, y: vertical) else {
+        let pixel = scale.pixel(CGPoint(x: horizontal, y: vertical), width: shot.width, height: shot.height)
+        guard let point = shot.screenPoint(x: pixel.x, y: pixel.y) else {
             throw ToolError("The point is outside the screenshot (\(shot.width) x \(shot.height)).")
         }
         return point

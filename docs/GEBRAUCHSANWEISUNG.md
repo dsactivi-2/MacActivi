@@ -78,7 +78,18 @@ Ein Abo von ChatGPT oder Claude ersetzt den API-Key nicht. Die Nutzung über den
 - Am besten kann es auch Bilder lesen. „nur Text“ in der Liste heißt: ohne Screenshots.
 - Kleine lokale Modelle schaffen einfache Aufträge, bei langen verlieren sie den Faden.
 
-**Modell kann Screenshots lesen:** Der Schalter stellt sich beim Anklicken eines Modells selbst ein. Meldet der Anbieter einen Fehler wegen Bildern, schalte ihn aus.
+**Modell kann Screenshots lesen:** Der Schalter stellt sich beim Anklicken eines Modells selbst ein. Ist er an, das Modell liest im Test aber keine Bilder, arbeitet SkY-REA trotzdem ohne Screenshots.
+
+**Test und Kalibrierung:** Jedes neue Modell wird einmal von selbst getestet, gleich nach dem Auswählen oder spätestens vor dem ersten Auftrag. Es muss eine Funktion aufrufen, eine Zahl lesen und in sechs Bildern einen roten Kreis treffen. Daraus erkennt SkY-REA, wie das Modell Stellen im Bild angibt, zum Beispiel in Pixeln oder in einem Raster von 0 bis 1000, und rechnet das um.
+
+| Ergebnis | Bedeutung |
+|---|---|
+| ist kalibriert | Klicks nach Bildposition sind an. Mindestens fünf von sechs Stellen müssen sitzen |
+| trifft nicht genau genug | Klicks nach Bildposition sind aus. Klicks auf erkannte Elemente gehen weiter |
+| kann keine Bilder lesen | SkY-REA arbeitet mit diesem Modell ohne Screenshots |
+| ruft keine Funktionen auf | Das Modell kann keine Apps bedienen, nimm ein anderes |
+
+Das Modell bekommt dabei nur gemalte Bilder, nie deinen Bildschirm. Der Test braucht etwa 8 Anfragen, bei ungenauen Modellen doppelt so viele. Bei Anbietern mit API-Key zählen sie wie normale Anfragen. Scheitert der Test vor einem Auftrag, etwa weil der Server nicht antwortet, steht dein Auftrag wieder im Eingabefeld. Das Ergebnis bleibt gespeichert, **Neu kalibrieren** wiederholt den Test und beginnt eine neue Unterhaltung.
 
 ## 4. Das Fenster
 
@@ -154,7 +165,7 @@ Schon ausgeführte Schritte macht der Stopp nicht rückgängig. Dafür hilft in 
 
 Im Fenster oben auf den Modellnamen klicken und ein anderes wählen. Dort steht je Anbieter das Modell, das du eingerichtet hast. „Modelle einrichten …“ öffnet die Einstellungen.
 
-Ein Wechsel beginnt eine neue Unterhaltung. Das neue Modell kennt den bisherigen Verlauf nicht.
+Ein Wechsel beginnt eine neue Unterhaltung. Das neue Modell kennt den bisherigen Verlauf nicht. Wurde es noch nie benutzt, testet und kalibriert SkY-REA es zuerst (Abschnitt 3).
 
 ## 9. Was SkY-REA in Apps kann
 
@@ -230,6 +241,7 @@ SkY-REA muss nicht laufen, das andere Programm startet es bei Bedarf.
 | | Server | Adresse des lokalen Servers | Ollama |
 | | Modell | Name des Modells, auch frei eintippbar | leer |
 | | Modell kann Screenshots lesen | Schickt Bilder mit | an |
+| | Neu kalibrieren | Testet das Modell noch einmal | – |
 | Bedienung | Kurzbefehl „Fenster“ | Kurz drücken öffnet das Fenster, halten nimmt Sprache auf | ⌃⌥ Leertaste |
 | | Kurzbefehl „Gespräch“ | Schaltet das Sprachgespräch ein und aus | leer |
 | | Kurzbefehl „Notausstopp“ | Bricht sofort alles ab und sperrt MCP | ⌃⌥ Escape |
@@ -253,7 +265,7 @@ SkY-REA muss nicht laufen, das andere Programm startet es bei Bedarf.
 
 **Auf dem Mac bleibt** deine Stimme. Die Erkennung und das Vorlesen laufen lokal.
 
-**Gespeichert werden** Einstellungen (`local.skyrea.app`) und API-Keys (Schlüsselbund, `local.skyrea.keys`). Verlauf und Screenshots hält SkY-REA nur im Arbeitsspeicher, nach dem Beenden sind sie weg.
+**Gespeichert werden** Einstellungen und Testergebnisse der Modelle (`local.skyrea.app`) sowie API-Keys (Schlüsselbund, `local.skyrea.keys`). Verlauf und Screenshots hält SkY-REA nur im Arbeitsspeicher, nach dem Beenden sind sie weg.
 
 ## 14. Grenzen
 
@@ -264,7 +276,7 @@ SkY-REA muss nicht laufen, das andere Programm startet es bei Bedarf.
 - Bei gesperrtem Bildschirm arbeitet SkY-REA nicht.
 - Webseiten und Mails können versuchen, das Modell mit verstecktem Text umzulenken. Es ist angewiesen, das zu ignorieren, sicher ist das nie.
 
-**Geprüft am 25.12.2026:** Textaufträge mit einem lokalen Modell und MCP. Mit `scripts/selftest.sh` außerdem alle Funktionen, Passwortfelder, Sperrliste und Notausstopp an einer Test-App. In Chrome Lesen, Klicken und Ausfüllen einer Testseite. **Noch nicht praktisch geprüft:** Mikrofon, Gespräch, Vorlesen, Anthropic, OpenAI, Gemini und OpenRouter mit echtem Key, Electron-Apps.
+**Geprüft am 25.12.2026:** Textaufträge mit einem lokalen Modell und MCP. Mit `scripts/selftest.sh` außerdem alle Funktionen, Passwortfelder, Sperrliste und Notausstopp an einer Test-App. In Chrome Lesen, Klicken und Ausfüllen einer Testseite. Kalibrierung mit `gemma4:31b-cloud` (Raster 0 bis 1000, 6 von 6), `minimax-m3:cloud` (Pixel, meist 5 von 6) und `kimi-k2.6:cloud` (schwankt). **Noch nicht praktisch geprüft:** Mikrofon, Gespräch, Vorlesen, Anthropic, OpenAI, Gemini und OpenRouter mit echtem Key, Electron-Apps.
 
 ## 15. Fehlerbehebung
 
@@ -279,11 +291,13 @@ SkY-REA muss nicht laufen, das andere Programm startet es bei Bedarf.
 | „Zugriff verweigert. API-Key prüfen.“ | Key neu einfügen und „Laden“ klicken |
 | „Limit erreicht oder Guthaben aufgebraucht.“ | Guthaben beim Anbieter prüfen oder kurz warten |
 | „Modell oder Adresse nicht gefunden.“ | Modell neu aus der Liste wählen, Server-Adresse prüfen |
+| „Dieses Modell gibt es beim Anbieter nicht mehr.“ | Der Anbieter hat es abgeschaltet, ein anderes wählen |
 | „Der Modell-Server antwortet nicht.“ | Ollama oder LM Studio starten |
 | „Die Antwort des Modells wurde abgeschnitten.“ | Auftrag in kleinere Teile zerlegen |
 | Lokales Modell vergisst den Auftrag | Ollama mit `OLLAMA_CONTEXT_LENGTH=32768` starten oder ein größeres Modell nehmen |
 | Modell dreht sich im Kreis | Anhalten, Auftrag genauer fassen, stärkeres Modell wählen |
-| Klicks landen daneben | Fenster nicht bewegen, während SkY-REA arbeitet |
+| Klicks landen daneben | Fenster nicht bewegen, während SkY-REA arbeitet. Sonst unter „Modell“ auf „Neu kalibrieren“ klicken |
+| „… trifft darin aber nicht genau genug“ | „Neu kalibrieren“ versuchen, manche Modelle schwanken. Sonst ein anderes Modell wählen |
 | MCP-Programm meldet „MCP access is turned off“ | Schalter unter „MCP“ einschalten |
 | MCP-Programm meldet „The user stopped SkY-REA“ | Im Fenster „Wieder erlauben“ klicken |
 | MCP-Programm meldet „SkY-REA.app wurde nicht gefunden“ | `scripts/build.sh --install` ausführen |

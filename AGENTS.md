@@ -8,7 +8,7 @@ Menüleisten-App für macOS in Swift. Ein Modell bedient Apps über Accessibilit
 scripts/build.sh             # Release-Build, signiert, dist/SkY-REA.app
 scripts/build.sh --install   # ersetzt zusätzlich /Applications/SkY-REA.app und startet sie: nur nach Freigabe
 scripts/test.sh              # Pflicht vor jedem Commit
-scripts/test.sh --live       # Spracherkennung und Lauf mit lokalem Ollama
+scripts/test.sh --live       # Spracherkennung, Kalibrierung und Lauf über Ollama, optional mit Modellname
 scripts/selftest.sh          # Tools, Sperrliste, Passwortfelder, Notausstopp am echten Bildschirm
 claude plugin validate --strict plugins/sky-rea
 hermes plugins validate plugins/sky-rea
@@ -22,6 +22,7 @@ Nicht direkt `swift build` oder `swift test` verwenden. Ohne Xcode fehlen dem SD
 |---|---|
 | `Sources/SkyREACore/Agent.swift` | Schleife aus Modellantwort und Tool-Aufrufen, Systemprompt |
 | `Sources/SkyREACore/Provider.swift`, `Wire.swift` | Anbieter, HTTP und drei Nachrichtenformate (Anthropic Messages, OpenAI Responses, Chat Completions) |
+| `Sources/SkyREACore/Calibration.swift` | Testet ein Modell mit gemalten Bildern und findet heraus, wie es Stellen im Bild angibt |
 | `Sources/SkyREACore/Tools.swift` | Tool-Namen und Schemas, gemeinsam für Modelle und MCP |
 | `Sources/SkyREACore/Computer.swift` | Führt Tools nacheinander an echten Apps aus |
 | `Sources/SkyREACore/TreeReader.swift`, `Tree.swift`, `Element.swift` | Oberfläche als nummerierte Liste und Änderungen dazu |
@@ -44,6 +45,8 @@ Nicht direkt `swift build` oder `swift test` verwenden. Ohne Xcode fehlen dem SD
 - **Nach einem Stopp darf nichts mehr ankommen:** vor jeder verändernden Aktion `Task.checkCancellation()`, denn `try?` beim Warten verschluckt den Abbruch.
 - **Synthetische Eingaben tragen `Input.marker`.** Ohne Marker würde ein Escape des Agenten den Stopp auslösen.
 - **Bilder höchstens 1568 px und 1568 Kacheln.** Größere verkleinert der Anbieter, dann stimmen Klick-Koordinaten nicht mehr.
+- **Koordinaten nie ungeprüft als Pixel nehmen:** Jedes Modell hat seinen Maßstab (`PointScale`) aus der Kalibrierung. MCP bleibt bei Pixeln, dort rechnet das andere Programm.
+- **Der Test eines Modells sendet nur gemalte Bilder**, nie den Bildschirm. Fehler des Servers sind kein Ergebnis und werden nicht gespeichert.
 - **`fastResults` nicht einschalten.** Es verschluckt deutsche Wörter.
 - **Neue Einstellung in `Preferences`:** auch in `init(from:)` mit Standardwert lesen, sonst geht sie beim nächsten Start verloren.
 - **Ein Gespräch muss immer enden können:** Fehler, Stopp, Modellwechsel und Stille setzen `isConversing` zurück, damit das Mikrofon nicht offen bleibt.
@@ -54,6 +57,7 @@ Nicht direkt `swift build` oder `swift test` verwenden. Ohne Xcode fehlen dem SD
 ## Änderungen
 
 - **Tool geändert:** `Tools.swift`, `Computer.perform`, `AppModel.describe`, Tests, `SelfTest.swift`, Skill `sky-rea-bedienen` und Gebrauchsanweisung zusammen anpassen.
+- **Texte zu `x` und `y` in `Tools.swift` oder die Bilder in `Calibration.swift` geändert:** mit `scripts/test.sh --live` und mindestens zwei Modellen gegenprüfen.
 - **Fehlermeldung oder Einstellung umbenannt:** Tabellen in beiden Skills und in der Gebrauchsanweisung nachziehen.
 - **Neue Version:** in `scripts/build.sh`, `MCPServer.swift`, `plugins/sky-rea/plugin.json` und `plugins/sky-rea/.claude-plugin/plugin.json` gleich setzen.
 - **Plugin:** `plugin.json` und `mcp.json` folgen Agent Plugins **1.0.0**. Codex und Hermes lehnen andere Schema-Versionen ab.
