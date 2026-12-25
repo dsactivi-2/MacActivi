@@ -26,7 +26,7 @@ private actor Model: Conversation {
         return switch step {
         case 0: use("read_app", [:])
         case 1: use("type_text", ["text": .string(number)])
-        default: click(point(Calibration.targets[step - 2]))
+        default: click(point(Calibration.targets[min(step, Calibration.pictures + 1) - 2]))
         }
     }
 
@@ -113,9 +113,15 @@ private actor Silent: Conversation {
 
     @Test(arguments: [401, 410, 429, 503])
     func problemsOfTheServerAreNoResult(status: Int) async {
-        await #expect(throws: ModelError.self) {
+        let error = await #expect(throws: ModelError.self) {
             try await Calibration.run(images: true) { Model($0, imageError: ModelError("x", status: status)) { _ in .zero } }
         }
+        #expect(error?.status == status)
+    }
+
+    @Test func withoutImagesOneToolIsEnough() async throws {
+        let result = try await Calibration.run(images: false) { Model($0) { _ in .zero } }
+        #expect(result.callsTools && result.readsImages == nil)
     }
 
     @Test func modelWithoutTools() async throws {

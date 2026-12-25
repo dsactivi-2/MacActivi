@@ -144,6 +144,9 @@ final class AppModel {
                 } else {
                     continueConversation()
                 }
+            case .failure(is TestFailed):
+                // Nothing was sent yet, so the user does not have to type it again.
+                if draft.isEmpty { draft = ([text] + remarks).joined(separator: "\n") }
             case .failure(let error):
                 if Self.isStop(error) { add(.step, "Angehalten") } else { add(.problem, Self.describe(error)) }
             }
@@ -168,6 +171,9 @@ final class AppModel {
     }
 
     // MARK: - Test of the model
+
+    /// The user has already been told why.
+    private struct TestFailed: Error {}
 
     /// Every model is tested once, right after it was chosen. Without a key that happens before the first task.
     private func testNewModel() {
@@ -216,7 +222,8 @@ final class AppModel {
                 add(calibration.isComplete ? .step : .problem, "\(modelTitle) \(calibration.summary)")
             case .failure(let error):
                 testProblem = Self.describe(error)
-                throw error
+                add(.problem, Self.describe(error))
+                throw TestFailed()
             }
         }
         self.test = test

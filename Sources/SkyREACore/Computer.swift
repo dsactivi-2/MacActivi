@@ -624,7 +624,7 @@ public actor Computer {
         else { throw ToolError("The window has moved since the last screenshot. Call read_app.") }
         let pixel = scale.pixel(CGPoint(x: horizontal, y: vertical), width: shot.width, height: shot.height)
         guard let point = shot.screenPoint(x: pixel.x, y: pixel.y) else {
-            throw ToolError("The point is outside the screenshot.")
+            throw ToolError("The point is outside the screenshot (\(shot.width) x \(shot.height)).")
         }
         return point
     }

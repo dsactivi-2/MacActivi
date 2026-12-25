@@ -106,7 +106,7 @@ public struct Calibration: Codable, Sendable, Equatable {
                 switch call.name {
                 case "read_app" where !hasClicked:
                     hasRead = true
-                    callsTools = callsTools || images
+                    callsTools = true
                     results.append((call, state()))
                 case "type_text" where images && hasRead:
                     hasTyped = hasTyped || call.arguments?["text"]?.string?.contains(code) == true
@@ -129,7 +129,7 @@ public struct Calibration: Codable, Sendable, Equatable {
             if answers.count == pictures { break }
             await conversation.addResults(results)
         }
-        guard images else { return Calibration(callsTools: false) }
+        guard images else { return Calibration(callsTools: callsTools) }
         let found = scale(of: answers)
         return Calibration(
             callsTools: callsTools, readsImages: hasTyped || found != nil, scale: found?.scale,

@@ -89,7 +89,7 @@ Ein Abo von ChatGPT oder Claude ersetzt den API-Key nicht. Die Nutzung über den
 | kann keine Bilder lesen | SkY-REA arbeitet mit diesem Modell ohne Screenshots |
 | ruft keine Funktionen auf | Das Modell kann keine Apps bedienen, nimm ein anderes |
 
-Das Modell bekommt dabei nur gemalte Bilder, nie deinen Bildschirm. Der Test braucht etwa 8 Anfragen, bei ungenauen Modellen doppelt so viele. Bei Anbietern mit API-Key zählen sie wie normale Anfragen. Das Ergebnis bleibt gespeichert, **Neu kalibrieren** wiederholt den Test und beginnt eine neue Unterhaltung.
+Das Modell bekommt dabei nur gemalte Bilder, nie deinen Bildschirm. Der Test braucht etwa 8 Anfragen, bei ungenauen Modellen doppelt so viele. Bei Anbietern mit API-Key zählen sie wie normale Anfragen. Scheitert der Test vor einem Auftrag, etwa weil der Server nicht antwortet, steht dein Auftrag wieder im Eingabefeld. Das Ergebnis bleibt gespeichert, **Neu kalibrieren** wiederholt den Test und beginnt eine neue Unterhaltung.
 
 ## 4. Das Fenster
 
