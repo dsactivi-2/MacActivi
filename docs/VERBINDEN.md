@@ -4,7 +4,7 @@ Jedes KI-Programm, das lokale MCP-Server starten kann, kann über MacActivi dein
 
 ## Vorbereitung
 
-1. App installieren: `scripts/build.sh --install`. Sie liegt dann in `/Applications/MacActivi.app`.
+1. App [installieren](GEBRAUCHSANWEISUNG.md#1-installieren-und-starten). Sie liegt dann in `/Applications/MacActivi.app`.
 2. **Einstellungen → Freigaben:** Bedienungshilfen und Bildschirmaufnahme erlauben.
 3. **Einstellungen → MCP:** Schalter einschalten.
 

@@ -23,11 +23,20 @@ MacActivi bedient Apps auf deinem Mac. Du gibst einen Auftrag, ein KI-Modell sie
 
 ## 1. Installieren und starten
 
+Im Repo-Ordner die DMG bauen und öffnen:
+
 ```sh
-scripts/build.sh --install
+scripts/dmg.sh
+open dist/MacActivi.dmg
 ```
 
-Das baut die App, legt sie nach `/Applications` und startet sie. MacActivi hat kein Symbol im Dock, sondern oben in der **Menüleiste** (das A aus zwei Balken).
+1. Im Fenster **MacActivi** auf den Ordner **Programme** ziehen.
+2. Das Laufwerk „MacActivi“ im Finder auswerfen.
+3. **MacActivi** aus dem Ordner „Programme“ oder mit Spotlight öffnen.
+
+Beim ersten Bauen fragt macOS, ob das Terminal den Finder steuern darf. Das richtet nur das Fenster der DMG ein. Die DMG ist für diesen Mac gedacht, für andere fehlt die Prüfung durch Apple.
+
+MacActivi hat kein Symbol im Dock, sondern oben in der **Menüleiste** (das A aus zwei Balken).
 
 | Menüpunkt | Wirkung |
 |---|---|
@@ -309,8 +318,11 @@ MacActivi muss nicht laufen, das andere Programm startet es bei Bedarf.
 
 ```sh
 git pull
-scripts/build.sh --install
+scripts/dmg.sh
+open dist/MacActivi.dmg
 ```
+
+Dann MacActivi beenden, wie beim Installieren auf „Programme“ ziehen und **Ersetzen** wählen. Schneller und ohne Ziehen geht es mit `scripts/build.sh --install`.
 
 Einstellungen, API-Keys und Freigaben bleiben erhalten, solange die App mit derselben Signatur gebaut wird.
 

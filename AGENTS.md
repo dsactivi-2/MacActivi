@@ -6,6 +6,7 @@ Menüleisten-App für macOS in Swift. Ein Modell bedient Apps über Accessibilit
 
 ```sh
 scripts/build.sh             # Release-Build, signiert, dist/MacActivi.app
+scripts/dmg.sh               # dist/MacActivi.dmg zum Installieren, öffnet kurz ein Finder-Fenster
 scripts/build.sh --install   # ersetzt zusätzlich /Applications/MacActivi.app und startet sie: nur nach Freigabe
 scripts/test.sh              # Pflicht vor jedem Commit
 scripts/test.sh --live       # Spracherkennung, Kalibrierung und Lauf über Ollama, optional mit Modellname
@@ -32,6 +33,7 @@ Nicht direkt `swift build` oder `swift test` verwenden. Ohne Xcode fehlen dem SD
 | `Sources/MacActiviCore/Dictation.swift` | Lokale Spracherkennung |
 | `Sources/MacActivi/` | Fenster, Einstellungen, Kurzbefehle, Zustand (`AppModel`) |
 | `Sources/MacActivi/Logo.swift`, `scripts/icon/` | Logo als Vektor für Icon, Menüleiste und Fenster. `scripts/build.sh` erzeugt daraus das App-Icon |
+| `scripts/dmg.sh`, `scripts/dmg/` | DMG und Hintergrund ihres Fensters |
 | `plugins/macactivi/` | Plugin mit MCP-Server und Skills |
 
 `MacActiviCore` ist frei von UI und testbar. `MacActivi` läuft mit `MainActor` als Standard-Isolation.
@@ -61,6 +63,7 @@ Nicht direkt `swift build` oder `swift test` verwenden. Ohne Xcode fehlen dem SD
 - **Texte zu `x` und `y` in `Tools.swift` oder die Bilder in `Calibration.swift` geändert:** mit `scripts/test.sh --live` und mindestens zwei Modellen gegenprüfen.
 - **Fehlermeldung oder Einstellung umbenannt:** Tabellen in beiden Skills und in der Gebrauchsanweisung nachziehen.
 - **Alter Name:** `local.skyrea.*` steht nur noch in `Preferences.takeOver`, `Policy` und der Gebrauchsanweisung. `takeOver` übernimmt Einstellungen und API-Keys aus der Zeit als SkY-REA und bleibt so.
+- **Fenster der DMG geändert:** DMG öffnen und ansehen, auch mit eingeblendeten versteckten Dateien (⇧⌘ Punkt). Der Finder merkt sich das vorige Fenster, deshalb zweimal öffnen.
 - **Neue Version:** in `scripts/build.sh`, `MCPServer.swift`, `plugins/macactivi/plugin.json` und `plugins/macactivi/.claude-plugin/plugin.json` gleich setzen.
 - **Plugin:** `plugin.json` und `mcp.json` folgen Agent Plugins **1.0.0**. Codex und Hermes lehnen andere Schema-Versionen ab.
 - Schnittstellen von Anbietern und MCP vor Änderungen in der aktuellen Doku prüfen, nicht aus dem Gedächtnis.

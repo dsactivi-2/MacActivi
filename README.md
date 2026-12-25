@@ -14,7 +14,8 @@ Menüleisten-App für den Mac: Du schreibst oder sagst, was zu tun ist, und ein 
 Voraussetzungen: macOS 26 oder neuer, Command Line Tools mit dem SDK 26.5.
 
 ```sh
-scripts/build.sh --install    # baut, signiert, legt die App nach /Applications und startet sie
+scripts/dmg.sh                # baut und signiert die App und packt sie in eine DMG
+open dist/MacActivi.dmg       # MacActivi auf „Programme“ ziehen, dann von dort öffnen
 ```
 
 1. **Einstellungen → Freigaben:** Bedienungshilfen und Bildschirmaufnahme erlauben, danach MacActivi neu starten.
