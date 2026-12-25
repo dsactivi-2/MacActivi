@@ -242,7 +242,8 @@ public actor Computer {
         }
     }
 
-    /// Scrolls in the background. Returns `false` when the area has no scroll bar or did not move.
+    /// Scrolls in the background. Returns `false` when the scroll wheel has to do it, because the area has no
+    /// scroll bar or ignores it. At the end of the list there is nothing left to do, which counts as done.
     /// AXScrollDownByPage is no option: AppKit scrolls some lists the wrong way and reports an error.
     private func scrollBar(of area: Element, _ direction: String, _ pages: Double) async throws -> Bool {
         let isVertical = ["up", "down"].contains(direction)

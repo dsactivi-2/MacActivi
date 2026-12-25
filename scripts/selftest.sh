@@ -49,6 +49,7 @@ for _ in {1..60}; do
     pgrep -f "$app/SkY-REA.app" > /dev/null && break
     sleep 0.5
 done
+pgrep -f "$app/SkY-REA.app" > /dev/null || { echo "Kein Ergebnis: Die Prüf-App ist nicht gestartet."; exit 1; }
 # The check first needs a break of the user, so it may take a while. A crash ends the waiting at once.
 SECONDS=0
 while [[ ! -s "$folder/ergebnis.txt" ]] && (( SECONDS < 900 )) && pgrep -f "$app/SkY-REA.app" > /dev/null; do
