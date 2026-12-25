@@ -12,6 +12,19 @@ if CommandLine.arguments.dropFirst().first == "mcp" {
     })
 }
 
+#if SELFTEST
+if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "selftest" {
+    let folder = URL(filePath: CommandLine.arguments[2])
+    NSApplication.shared.setActivationPolicy(.accessory)
+    Task {
+        let report = await SelfTest(folder: folder).run()
+        try? report.write(to: folder.appending(path: "ergebnis.txt"), atomically: true, encoding: .utf8)
+        exit(0)
+    }
+    NSApplication.shared.run()
+}
+#endif
+
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let mark = PointerMark()
     private var model: AppModel!
@@ -44,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             switch action {
             case .window: self?.windowShortcutChanged(isDown)
             case .conversation: if isDown { self?.toggleConversation() }
+            case .stop: if isDown { self?.emergencyStop() }
             }
         }
         registerShortcuts()
@@ -73,10 +87,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         shortcuts.unregisterAll()
         // While the user chooses new keys, the current ones must not trigger anything.
         guard model.recordingShortcut == nil else { return }
-        let wanted: [(ShortcutAction, Shortcut?)] = [
-            (.window, model.preferences.shortcut), (.conversation, model.preferences.conversationShortcut),
-        ]
-        for case (let action, let shortcut?) in wanted where !shortcuts.register(shortcut, for: action) {
+        for action in ShortcutAction.allCases {
+            guard let shortcut = model.preferences[action], !shortcuts.register(shortcut, for: action) else { continue }
             show(problem: "\(shortcut.title) lässt sich nicht benutzen. Bitte in den Einstellungen einen anderen Kurzbefehl wählen.")
         }
     }
@@ -121,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         overlay.show(focused: true)
     }
     @objc private func toggleConversation() { model.toggleConversation() }
-    @objc private func stopAll() { model.stop() }
+    @objc private func emergencyStop() { model.emergencyStop() }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(toggleConversation) {
@@ -148,7 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         menu.addItem(withTitle: "Öffnen", action: #selector(openOverlay), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Neue Unterhaltung", action: #selector(newConversation), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Gespräch starten", action: #selector(toggleConversation), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Anhalten", action: #selector(stopAll), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Notausstopp", action: #selector(emergencyStop), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Einstellungen …", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "SkY-REA beenden", action: #selector(NSApplication.terminate), keyEquivalent: "q")

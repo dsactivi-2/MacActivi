@@ -76,7 +76,6 @@ public actor Computer {
     private var targets: [pid_t: Target] = [:]
     private var hasJustOpened = false
     private var last: Task<Void, Never>?
-    private var running: [UUID: Task<ToolOutput, Never>] = [:]
 
     public init(policy: Policy = Policy(), hooks: Hooks = Hooks()) {
         self.policy = policy
@@ -94,20 +93,13 @@ public actor Computer {
         for target in targets.values { target.seen[client] = nil }
     }
 
-    /// Cancels everything that is running or waiting.
-    public func stop() {
-        for task in running.values { task.cancel() }
-    }
-
+    /// Cancelling the calling task stops the tool, also while it waits for its turn.
     public func execute(_ call: ToolCall, options: Options = Options()) async -> ToolOutput {
         let previous = last
-        let id = UUID()
         let task = Task { () -> ToolOutput in
             await previous?.value
             return await self.run(call, options)
         }
-        running[id] = task
-        defer { running[id] = nil }
         last = Task { _ = await task.value }
         return await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
     }
@@ -132,6 +124,8 @@ public actor Computer {
             let target = try await target(named: try text("app", arguments))
             if hasJustOpened { await settle(target) }
             if call.name == "read_app" { return await state(of: target, options, full: true) }
+            // Waiting for the app swallows a stop. Without this check the action would still happen.
+            try Task.checkCancellation()
             try await perform(call.name, arguments, on: target)
             await settle(target)
             return await state(of: target, options, full: options.fullState)
@@ -175,7 +169,7 @@ public actor Computer {
             let wanted = try text("action", arguments).lowercased()
             guard let action = element.actions.first(where: { $0.lowercased() == wanted || $0.lowercased() == "ax" + wanted })
             else { throw ToolError("This element has no such action. Available: \(element.actions.joined(separator: ", "))") }
-            await announce(element)
+            try await announce(element)
             try check(element.perform(action))
         case "wait":
             let seconds = arguments["seconds"]?.double ?? 1
@@ -226,7 +220,7 @@ public actor Computer {
                 element = hit.map(Element.init)
             }
         }
-        await hooks.willAct(point)
+        try await announce(at: point)
 
         // Without the pointer the app can stay in the background and the user keeps working.
         if let element, count == 1 {
@@ -257,8 +251,12 @@ public actor Computer {
 
         if ["up", "down"].contains(direction), pages == pages.rounded(), area.role == "AXScrollArea" {
             let action = direction == "down" ? "AXScrollDownByPage" : "AXScrollUpByPage"
-            if area.actions.contains(action) {
-                for _ in 0..<Int(pages) { try check(area.perform(action)) }
+            // Some lists offer the action but refuse it. The scroll wheel below works for them.
+            if area.actions.contains(action), area.perform(action) == .success {
+                for _ in 1..<Int(pages) {
+                    try Task.checkCancellation()
+                    try check(area.perform(action))
+                }
                 return
             }
         }
@@ -276,7 +274,7 @@ public actor Computer {
         case "right": delta = (-horizontal, 0)
         default: throw ToolError("Unknown direction \(direction).")
         }
-        await hooks.willAct(point)
+        try await announce(at: point)
         try await withPointer(on: target, at: [point]) {
             try await Input.scroll(at: point, dx: delta.0, dy: delta.1)
         }
@@ -286,7 +284,7 @@ public actor Computer {
         let field = target.root.element(kAXFocusedUIElementAttribute)
         try refusePassword(field)
         if let field {
-            await announce(field)
+            try await announce(field)
             // Native text fields accept text directly, even in the background. Verify it, web views only pretend to.
             if Self.textRoles.contains(field.role), !text.contains("\n"), field.isSettable(kAXSelectedTextAttribute) {
                 let before = field.string(kAXValueAttribute)
@@ -402,8 +400,13 @@ public actor Computer {
         return nil
     }
 
-    private func announce(_ element: Element) async {
-        if let frame = element.frame, !frame.isEmpty { await hooks.willAct(CGPoint(x: frame.midX, y: frame.midY)) }
+    private func announce(_ element: Element) async throws {
+        if let frame = element.frame, !frame.isEmpty { try await announce(at: CGPoint(x: frame.midX, y: frame.midY)) }
+    }
+
+    private func announce(at point: CGPoint) async throws {
+        await hooks.willAct(point)
+        try Task.checkCancellation()
     }
 
     // MARK: - State

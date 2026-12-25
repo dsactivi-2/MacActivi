@@ -14,7 +14,7 @@ Freigaben, Schalter und das Wiedererlauben nach einem Stopp setzt der Nutzer sel
 | Zeichen | Ursache | Was der Nutzer tut |
 |---|---|---|
 | `MCP access is turned off` | MCP ist aus, das ist der Standard | SkY-REA → Einstellungen → MCP → Schalter an |
-| `The user stopped SkY-REA` | Zweimal Escape gedrückt | Im Fenster von SkY-REA „Wieder erlauben“ |
+| `The user stopped SkY-REA` | Notausstopp oder zweimal Escape gedrückt | Im Fenster von SkY-REA „Wieder erlauben“ |
 | `no Accessibility permission` | Bedienungshilfen fehlen | Einstellungen → Freigaben → Bedienungshilfen |
 | `no Screen Recording permission` | Bildschirmaufnahme fehlt, Elementnummern gehen trotzdem | Einstellungen → Freigaben → Bildschirmaufnahme, dann SkY-REA neu starten |
 | `SkY-REA.app wurde nicht gefunden` | App nicht gebaut oder nie gestartet | Im Repo `scripts/build.sh --install` |

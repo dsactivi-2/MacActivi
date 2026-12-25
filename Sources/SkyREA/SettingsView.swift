@@ -131,6 +131,7 @@ private struct UsageSettings: View {
             Section {
                 ShortcutField(model: model, action: .window)
                 ShortcutField(model: model, action: .conversation)
+                ShortcutField(model: model, action: .stop)
             } header: {
                 Text("Kurzbefehle")
             } footer: {
@@ -162,11 +163,13 @@ private struct ShortcutField: View {
     @State private var note: String?
 
     private var isRecording: Bool { model.recordingShortcut == action }
-    private var shortcut: Shortcut? {
-        action == .window ? model.preferences.shortcut : model.preferences.conversationShortcut
-    }
-    private var other: Shortcut? {
-        action == .window ? model.preferences.conversationShortcut : model.preferences.shortcut
+    private var shortcut: Shortcut? { model.preferences[action] }
+    private var texts: (title: String, hint: String) {
+        switch action {
+        case .window: ("Fenster", "Kurz drücken: öffnen. Halten: sprechen")
+        case .conversation: ("Gespräch", "Einmal drücken: an. Noch einmal: aus")
+        case .stop: ("Notausstopp", "Bricht sofort alles ab und sperrt MCP")
+        }
     }
 
     var body: some View {
@@ -186,8 +189,8 @@ private struct ShortcutField: View {
                 }
             }
         } label: {
-            Text(action == .window ? "Fenster" : "Gespräch")
-            Text(action == .window ? "Kurz drücken: öffnen. Halten: sprechen" : "Einmal drücken: an. Noch einmal: aus")
+            Text(texts.title)
+            Text(texts.hint)
             if let note { Text(note).foregroundStyle(.orange) }
         }
         .onChange(of: isRecording) { if !isRecording { removeMonitor() } }
@@ -220,12 +223,13 @@ private struct ShortcutField: View {
 
     private func take(_ new: Shortcut) {
         if new == Shortcut(code: kVK_Escape, modifiers: 0) { return stop() }
-        note = new == other ? "Diese Tasten hast du schon vergeben." : new.problem
+        let isTaken = ShortcutAction.allCases.contains { $0 != action && model.preferences[$0] == new }
+        note = isTaken ? "Diese Tasten hast du schon vergeben." : new.problem
         guard note == nil else { return }
         if GlobalShortcuts.isClaimed(new) {
             note = "Eine andere App benutzt diese Tasten auch. Reagiert die falsche, nimm andere."
         }
-        if action == .window { model.preferences.shortcut = new } else { model.preferences.conversationShortcut = new }
+        model.preferences[action] = new
         stop()
     }
 }

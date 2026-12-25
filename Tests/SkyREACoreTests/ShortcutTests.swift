@@ -33,7 +33,7 @@ import Testing
             """#
         let read = try JSONDecoder().decode(Preferences.self, from: Data(old.utf8))
         #expect(read[.local].model == "m" && !read[.local].sendsScreenshots)
-        #expect(read.shortcut == .standard && read.conversationShortcut == nil)
+        #expect(read.shortcut == .standard && read.conversationShortcut == nil && read.stopShortcut == .standardStop)
         #expect(read.language == "en-US" && !read.readsAloud && read.allowsTerminals && read.allowsMCP)
     }
 
@@ -41,6 +41,7 @@ import Testing
         var preferences = Preferences()
         preferences.shortcut = Shortcut(code: kVK_F5, modifiers: cmdKey)
         preferences.conversationShortcut = Shortcut(code: kVK_ANSI_K, modifiers: controlKey | optionKey)
+        preferences.stopShortcut = Shortcut(code: kVK_F13, modifiers: 0)
         let data = try JSONEncoder().encode(preferences)
         #expect(try JSONDecoder().decode(Preferences.self, from: data) == preferences)
     }
@@ -48,7 +49,7 @@ import Testing
     @Test func everyShortcutReachesItsAction() throws {
         var calls: [String] = []
         let shortcuts = GlobalShortcuts { action, isDown in calls.append("\(action) \(isDown)") }
-        for (id, kind) in [(1, kEventHotKeyPressed), (1, kEventHotKeyReleased), (2, kEventHotKeyPressed)] {
+        for (id, kind) in [(1, kEventHotKeyPressed), (1, kEventHotKeyReleased), (2, kEventHotKeyPressed), (3, kEventHotKeyPressed)] {
             var event: EventRef?
             CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kind), 0, 0, &event)
             var hotKey = EventHotKeyID(signature: 0x5352_4541, id: UInt32(id))
@@ -59,7 +60,20 @@ import Testing
             #expect(SendEventToEventTarget(event, GetApplicationEventTarget()) == noErr)
         }
         withExtendedLifetime(shortcuts) {
-            #expect(calls == ["window true", "window false", "conversation true"])
+            #expect(calls == ["window true", "window false", "conversation true", "stop true"])
         }
+    }
+
+    @Test func emergencyStopLocksMCPUntilTheUserAllowsItAgain() async {
+        var preferences = Preferences()
+        preferences.allowsMCP = true
+        let model = AppModel(hooks: Computer.Hooks(), preferences: preferences)
+        let call = ToolCall(id: "1", name: "unknown", arguments: .object([:]))
+        #expect(await !model.runMCP(call, client: "test").text.contains("stopped"))
+        model.emergencyStop()
+        #expect(model.isMCPPaused)
+        #expect(await model.runMCP(call, client: "test").text.contains("stopped"))
+        model.resumeMCP()
+        #expect(await !model.runMCP(call, client: "test").text.contains("stopped"))
     }
 }

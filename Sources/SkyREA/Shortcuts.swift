@@ -2,8 +2,8 @@ import AppKit
 import Carbon.HIToolbox
 import SkyREACore
 
-enum ShortcutAction: UInt32 {
-    case window = 1, conversation
+enum ShortcutAction: UInt32, CaseIterable {
+    case window = 1, conversation, stop
 }
 
 /// Global shortcuts that report both pressing and releasing.

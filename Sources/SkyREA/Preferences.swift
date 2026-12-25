@@ -13,6 +13,7 @@ struct Preferences: Codable, Equatable {
     var shortcut = Shortcut.standard
     /// Turns the spoken conversation on and off.
     var conversationShortcut: Shortcut?
+    var stopShortcut = Shortcut.standardStop
     var language = "de-DE"
     var readsAloud = true
     var allowsTerminals = false
@@ -30,6 +31,7 @@ struct Preferences: Codable, Equatable {
         choices = read(.choices, choices)
         shortcut = read(.shortcut, shortcut)
         conversationShortcut = try? saved.decodeIfPresent(Shortcut.self, forKey: .conversationShortcut)
+        stopShortcut = read(.stopShortcut, stopShortcut)
         language = read(.language, language)
         readsAloud = read(.readsAloud, readsAloud)
         allowsTerminals = read(.allowsTerminals, allowsTerminals)
@@ -39,6 +41,24 @@ struct Preferences: Codable, Equatable {
     subscript(provider: Provider) -> Choice {
         get { choices[provider.rawValue] ?? Choice() }
         set { choices[provider.rawValue] = newValue }
+    }
+
+    subscript(action: ShortcutAction) -> Shortcut? {
+        get {
+            switch action {
+            case .window: shortcut
+            case .conversation: conversationShortcut
+            case .stop: stopShortcut
+            }
+        }
+        set {
+            switch action {
+            case .window: shortcut = newValue ?? .standard
+            case .conversation: conversationShortcut = newValue
+            // There is always a way to stop.
+            case .stop: stopShortcut = newValue ?? .standardStop
+            }
+        }
     }
 
     private static let key = "preferences"

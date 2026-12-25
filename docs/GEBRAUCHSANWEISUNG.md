@@ -34,7 +34,7 @@ Das baut die App, legt sie nach `/Applications` und startet sie. SkY-REA hat kei
 | Öffnen | Zeigt das Fenster |
 | Neue Unterhaltung | Verwirft den Verlauf und beginnt neu |
 | Gespräch starten / beenden | Schaltet das Sprachgespräch ein und aus |
-| Anhalten | Stoppt alles, wie zweimal Escape |
+| Notausstopp | Bricht alles ab und sperrt MCP, wie die Notaus-Taste |
 | Einstellungen … | Modell, Bedienung, MCP, Freigaben |
 | SkY-REA beenden | Schließt die App |
 
@@ -139,11 +139,16 @@ Escape bricht ab. Buchstaben und Ziffern brauchen zwei Zusatztasten, zum Beispie
 
 ## 7. Anhalten
 
-**Zweimal schnell Escape**, egal in welcher App du gerade bist. Das stoppt die laufende Aufgabe, Aufnahme und Vorlesen sowie Programme, die SkY-REA über MCP nutzen.
+Beides geht in jeder App:
 
-Schon ausgeführte Schritte macht das nicht rückgängig. Dafür hilft in vielen Apps ⌘Z.
+| Tasten | Wirkung |
+|---|---|
+| **⌃⌥ Escape** (Notausstopp) | Bricht Aufgabe, wartende Schritte, Aufnahme, Gespräch und Vorlesen ab. Sperrt alle MCP-Programme |
+| **Zweimal schnell Escape** | Dasselbe, sperrt MCP-Programme aber nur, wenn in den letzten zwei Minuten eines gearbeitet hat |
 
-Hat vorher ein MCP-Programm gearbeitet, bleibt es gesperrt, bis du im Fenster **Wieder erlauben** klickst.
+Gesperrte MCP-Programme warten, bis du im Fenster **Wieder erlauben** klickst. Die Notaus-Taste änderst du unter **Einstellungen → Bedienung**, ganz abschalten lässt sie sich nicht. Beim Tippen in ein Passwortfeld kann macOS das zweimalige Escape verschlucken, nimm dann die Notaus-Taste oder die Menüleiste.
+
+Schon ausgeführte Schritte macht der Stopp nicht rückgängig. Dafür hilft in vielen Apps ⌘Z.
 
 ## 8. Modell wechseln
 
@@ -212,7 +217,7 @@ Nicht erfasst sind Terminals, die in anderen Apps stecken, etwa in VS Code oder 
 2. Das Programm verbinden, siehe [Verbinden](VERBINDEN.md).
 3. Im Fenster siehst du mit „MCP: …“, was gerade passiert.
 
-Solange der Schalter an ist, kann jedes Programm deines Benutzerkontos den Mac über SkY-REA bedienen. Gesperrte Ziele bleiben gesperrt, und zweimal Escape stoppt auch hier.
+Solange der Schalter an ist, kann jedes Programm deines Benutzerkontos den Mac über SkY-REA bedienen. Gesperrte Ziele bleiben gesperrt, und der Notausstopp gilt auch hier.
 
 SkY-REA muss nicht laufen, das andere Programm startet es bei Bedarf.
 
@@ -227,6 +232,7 @@ SkY-REA muss nicht laufen, das andere Programm startet es bei Bedarf.
 | | Modell kann Screenshots lesen | Schickt Bilder mit | an |
 | Bedienung | Kurzbefehl „Fenster“ | Kurz drücken öffnet das Fenster, halten nimmt Sprache auf | ⌃⌥ Leertaste |
 | | Kurzbefehl „Gespräch“ | Schaltet das Sprachgespräch ein und aus | leer |
+| | Kurzbefehl „Notausstopp“ | Bricht sofort alles ab und sperrt MCP | ⌃⌥ Escape |
 | | Gesprochene Sprache | Deutsch oder Englisch | Deutsch |
 | | Antwort vorlesen, wenn ich gesprochen habe | Sprachausgabe | an |
 | | Terminal-Apps steuern | Hebt die Sperre für Terminals auf | aus |
@@ -258,7 +264,7 @@ SkY-REA muss nicht laufen, das andere Programm startet es bei Bedarf.
 - Bei gesperrtem Bildschirm arbeitet SkY-REA nicht.
 - Webseiten und Mails können versuchen, das Modell mit verstecktem Text umzulenken. Es ist angewiesen, das zu ignorieren, sicher ist das nie.
 
-**Geprüft am 25.12.2026:** Textaufträge mit einem lokalen Modell, Bedienung von TextEdit, Sperrliste, Stopp und MCP. **Noch nicht praktisch geprüft:** Mikrofon, Vorlesen, Anthropic, OpenAI, Gemini und OpenRouter mit echtem Key, Modelle mit Screenshots, Browser und Electron-Apps.
+**Geprüft am 25.12.2026:** Textaufträge mit einem lokalen Modell und MCP. Mit `scripts/selftest.sh` außerdem alle Funktionen, Passwortfelder, Sperrliste und Notausstopp an einer Test-App. In Chrome Lesen, Klicken und Ausfüllen einer Testseite. **Noch nicht praktisch geprüft:** Mikrofon, Gespräch, Vorlesen, Anthropic, OpenAI, Gemini und OpenRouter mit echtem Key, Electron-Apps.
 
 ## 15. Fehlerbehebung
 

@@ -20,6 +20,7 @@ public struct Shortcut: Equatable, Sendable {
     ]
 
     public static let standard = Shortcut(code: kVK_Space, modifiers: controlKey | optionKey)
+    public static let standardStop = Shortcut(code: kVK_Escape, modifiers: controlKey | optionKey)
 
     public init(code: Int, modifiers: Int) {
         self.code = code

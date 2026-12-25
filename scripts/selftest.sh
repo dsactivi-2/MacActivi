@@ -1,0 +1,49 @@
+#!/bin/zsh
+# Checks every tool, the block list, password fields and the emergency stop on a real screen.
+# Uses only its own test apps. Starts as soon as mouse and keyboard rest for a few seconds and then
+# needs the screen for about half a minute. Clicks and keys of the user make the result invalid.
+set -euo pipefail
+cd "${0:A:h}/.."
+
+folder=$(mktemp -d)
+folder=${folder:A}
+running=$(pgrep -x SkyREA | head -1 || true)
+previous=
+[[ -n "$running" ]] && previous=${$(ps -o comm= -p "$running")%/Contents/MacOS/SkyREA}
+cleanup() {
+    pkill -f "$folder/" || true
+    rm -rf "$folder"
+    [[ -z "$previous" ]] || open -g "$previous"
+}
+trap cleanup EXIT
+
+if [[ -z "${SDKROOT:-}" && ! -d /Applications/Xcode.app ]]; then
+    export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
+fi
+scripts/build.sh --selftest "$folder" > "$folder/build.txt" 2>&1 || { cat "$folder/build.txt"; exit 1; }
+swiftc -swift-version 6 -default-isolation MainActor -o "$folder/TestApp" Tests/TestApp/main.swift
+# The last two have bundle IDs that are on the block list.
+for entry in Testfenster:local.skyrea.testapp Testtresor:com.bitwarden.skyreatest Testterminal:org.tabby.skyreatest; do
+    bundle=$folder/${entry%%:*}.app
+    mkdir -p "$bundle/Contents/MacOS"
+    cp "$folder/TestApp" "$bundle/Contents/MacOS/TestApp"
+    plutil -create xml1 "$bundle/Contents/Info.plist"
+    for pair in CFBundleIdentifier=${entry##*:} CFBundleName=${entry%%:*} CFBundleExecutable=TestApp \
+        CFBundlePackageType=APPL NSPrincipalClass=NSApplication; do
+        plutil -insert "${pair%%=*}" -string "${pair#*=}" "$bundle/Contents/Info.plist"
+    done
+    codesign --force --sign - "$bundle" 2> /dev/null
+done
+
+# The running app has registered the same emergency stop.
+[[ -z "$running" ]] || { kill "$running"; sleep 1; }
+echo "Bitte Maus und Tastatur loslassen, bis das Ergebnis erscheint."
+open -n -g "$folder/SkY-REA.app" --args selftest "$folder"
+for _ in {1..900}; do
+    [[ -s "$folder/ergebnis.txt" ]] && break
+    sleep 0.5
+done
+[[ -s "$folder/ergebnis.txt" ]] || { echo "Kein Ergebnis."; exit 1; }
+cat "$folder/ergebnis.txt"
+echo
+grep -q '^ALLES BESTANDEN' "$folder/ergebnis.txt"

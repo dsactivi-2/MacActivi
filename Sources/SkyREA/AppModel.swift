@@ -31,7 +31,7 @@ final class AppModel {
         didSet { if recordingShortcut != oldValue { onShortcutChange() } }
     }
 
-    var preferences = Preferences.load() {
+    var preferences: Preferences {
         didSet {
             guard preferences != oldValue else { return }
             preferences.save()
@@ -41,8 +41,7 @@ final class AppModel {
                 let policy = Policy(allowTerminals: preferences.allowsTerminals)
                 Task { await computer.configure(policy: policy) }
             }
-            if preferences.shortcut != oldValue.shortcut
-                || preferences.conversationShortcut != oldValue.conversationShortcut { onShortcutChange() }
+            if ShortcutAction.allCases.contains(where: { preferences[$0] != oldValue[$0] }) { onShortcutChange() }
         }
     }
 
@@ -63,9 +62,11 @@ final class AppModel {
     @ObservationIgnored private var silence: Task<Void, Never>?
     @ObservationIgnored private var recording = 0
     @ObservationIgnored private var lastMCPCall = Date.distantPast
+    @ObservationIgnored private var mcpCalls: Set<Task<ToolOutput, Never>> = []
 
-    init(hooks: Computer.Hooks) {
-        computer = Computer(policy: Policy(allowTerminals: Preferences.load().allowsTerminals), hooks: hooks)
+    init(hooks: Computer.Hooks, preferences: Preferences = .load()) {
+        self.preferences = preferences
+        computer = Computer(policy: Policy(allowTerminals: preferences.allowsTerminals), hooks: hooks)
     }
 
     // MARK: - Conversation
@@ -197,7 +198,15 @@ final class AppModel {
         work?.cancel()
         if Date().timeIntervalSince(lastMCPCall) < 120 { isMCPPaused = true }
         mcpStep = nil
-        Task { await computer.stop() }
+        for call in mcpCalls { call.cancel() }
+    }
+
+    /// Also keeps MCP clients out until the user lets them continue, and shows that it worked.
+    func emergencyStop() {
+        stop()
+        isMCPPaused = preferences.allowsMCP
+        add(.step, "Notausstopp: Alles ist angehalten")
+        showOverlay()
     }
 
     // MARK: - MCP
@@ -213,7 +222,10 @@ final class AppModel {
         let step = Self.describe(call)
         mcpStep = step
         showOverlay()
-        let output = await computer.execute(call, options: Computer.Options(client: client))
+        let work = Task { await computer.execute(call, options: Computer.Options(client: client)) }
+        mcpCalls.insert(work)
+        let output = await work.value
+        mcpCalls.remove(work)
         lastMCPCall = Date()
         Task {
             try? await Task.sleep(for: .seconds(8))
@@ -362,7 +374,7 @@ extension Result where Failure == any Error {
 }
 
 /// Reads answers aloud with a voice of this Mac.
-final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
+@MainActor final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     private let synthesizer = AVSpeechSynthesizer()
     private var current: (utterance: ObjectIdentifier, onEnd: () -> Void)?
 

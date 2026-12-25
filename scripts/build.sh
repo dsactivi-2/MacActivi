@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Builds dist/SkY-REA.app and signs it with the first code signing identity of this Mac.
 # With --install the app moves to /Applications and starts.
+# With --selftest FOLDER it goes there and contains the checks for scripts/selftest.sh.
 set -euo pipefail
 cd "${0:A:h}/.."
 
@@ -8,13 +9,18 @@ cd "${0:A:h}/.."
 if [[ -z "${SDKROOT:-}" && ! -d /Applications/Xcode.app ]]; then
     export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
 fi
-swift build -c release --product SkyREA
-
 app=dist/SkY-REA.app
+flags=(-c release --product SkyREA)
+if [[ "${1:-}" == "--selftest" ]]; then
+    app=$2/SkY-REA.app
+    flags+=(--scratch-path .build/selftest -Xswiftc -DSELFTEST)
+fi
+swift build $flags
+
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
 mkdir -p "$staging/Contents/MacOS"
-cp "$(swift build -c release --show-bin-path)/SkyREA" "$staging/Contents/MacOS/SkyREA"
+cp "$(swift build $flags --show-bin-path)/SkyREA" "$staging/Contents/MacOS/SkyREA"
 
 cat > "$staging/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
