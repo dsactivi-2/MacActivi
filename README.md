@@ -44,7 +44,7 @@ Alle anderen Programme stehen unter [Verbinden](docs/VERBINDEN.md).
 scripts/build.sh          # baut dist/SkY-REA.app
 scripts/test.sh           # Tests ohne Netz
 scripts/selftest.sh       # prüft Bedienung, Sperrliste und Notausstopp am echten Bildschirm
-scripts/test.sh --live    # zusätzlich Spracherkennung und ein Lauf mit Ollama (qwen2.5:7b-instruct)
+scripts/test.sh --live    # zusätzlich Spracherkennung und ein Lauf mit Ollama (gemma4:31b-cloud)
 ```
 
 Ab SDK 27 braucht SwiftUI ein Makro-Plugin, das nur mit Xcode kommt. Die Skripte wählen deshalb ohne Xcode das SDK 26.5.

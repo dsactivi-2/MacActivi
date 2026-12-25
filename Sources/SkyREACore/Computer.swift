@@ -242,25 +242,45 @@ public actor Computer {
         }
     }
 
+    /// Scrolls in the background. Returns `false` when the scroll wheel has to do it, because the area has no
+    /// scroll bar or ignores it. At the end of the list there is nothing left to do, which counts as done.
+    /// AXScrollDownByPage is no option: AppKit scrolls some lists the wrong way and reports an error.
+    private func scrollBar(
+        of area: Element, in window: CGRect?, _ direction: String, _ pages: Double
+    ) async throws -> Bool {
+        let isVertical = ["up", "down"].contains(direction)
+        guard isVertical || ["left", "right"].contains(direction),
+            let bar = area.element(isVertical ? kAXVerticalScrollBarAttribute : kAXHorizontalScrollBarAttribute),
+            let old = bar.value(kAXValueAttribute) as? Double,
+            let content = area.elements(kAXContentsAttribute).first,
+            let frame = area.frame, let full = content.frame
+        else { return false }
+        let hidden = isVertical ? full.height - frame.height : full.width - frame.width
+        guard hidden > 0 else { return false }
+        // A page is what the user sees of the area, which can reach beyond the window.
+        let shown = window.map(frame.intersection) ?? frame
+        let visible = shown.isEmpty ? frame : shown
+        let page = isVertical ? visible.height : visible.width
+        let distance = Double(page) * 0.9 * pages / Double(hidden)
+        let new = min(max(old + (["down", "right"].contains(direction) ? distance : -distance), 0), 1)
+        if new == old { return true }
+        guard bar.set(kAXValueAttribute, new as CFNumber) == .success else { return false }
+        // Slow lists follow later. Giving up too early would scroll them twice.
+        for _ in 1...10 {
+            try await Task.sleep(for: .milliseconds(100))
+            if content.frame?.origin != full.origin { return true }
+        }
+        return false
+    }
+
     private func scroll(_ arguments: JSON, on target: Target) async throws {
         let direction = try text("direction", arguments).lowercased()
-        var pages = min(max(arguments["pages"]?.double ?? 1, 0.1), 20)
+        let pages = min(max(arguments["pages"]?.double ?? 1, 0.1), 20)
         let start = arguments["element"] == nil ? target.window : try element(arguments, in: target)
         guard let start else { throw ToolError("The app has no open window.") }
         let area = start.ancestor(role: "AXScrollArea") ?? start
 
-        if ["up", "down"].contains(direction), pages == pages.rounded(), area.role == "AXScrollArea" {
-            let action = direction == "down" ? "AXScrollDownByPage" : "AXScrollUpByPage"
-            // Some lists offer the action but refuse it. The scroll wheel below does the pages that are left.
-            if area.actions.contains(action) {
-                while pages > 0 {
-                    try Task.checkCancellation()
-                    guard [.success, .cannotComplete].contains(area.perform(action)) else { break }
-                    pages -= 1
-                }
-                if pages == 0 { return }
-            }
-        }
+        if try await scrollBar(of: area, in: target.window?.frame, direction, pages) { return }
         guard var frame = area.frame else { throw ToolError("This element has no position.") }
         if let window = target.window?.frame { frame = frame.intersection(window) }
         guard !frame.isEmpty else { throw ToolError("This element is not visible.") }
