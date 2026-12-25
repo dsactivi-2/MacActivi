@@ -46,10 +46,10 @@ done
 echo "Fragt macOS nach dem Zugriff auf den Bildschirm, bitte erlauben. Sonst Maus und Tastatur loslassen, bis das Ergebnis erscheint."
 open -n -g "$app/SkY-REA.app" --args selftest "$folder"
 for _ in {1..60}; do
-    pgrep -f "$app/SkY-REA.app" > /dev/null && break
+    [[ -s "$folder/ergebnis.txt" ]] || pgrep -f "$app/SkY-REA.app" > /dev/null && break
     sleep 0.5
 done
-pgrep -f "$app/SkY-REA.app" > /dev/null || { echo "Kein Ergebnis: Die Prüf-App ist nicht gestartet."; exit 1; }
+[[ -s "$folder/ergebnis.txt" ]] || pgrep -f "$app/SkY-REA.app" > /dev/null || { echo "Kein Ergebnis: Die Prüf-App ist nicht gestartet."; exit 1; }
 # The check first needs a break of the user, so it may take a while. A crash ends the waiting at once.
 SECONDS=0
 while [[ ! -s "$folder/ergebnis.txt" ]] && (( SECONDS < 900 )) && pgrep -f "$app/SkY-REA.app" > /dev/null; do
